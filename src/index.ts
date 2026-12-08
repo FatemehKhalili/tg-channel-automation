@@ -33,7 +33,7 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
     }
   },
   'post-filter': async (args) => {
-    await runPostFilter({ pool: getPool(), dryRun: args.dryRun, log: createLogger('post-filter') });
+    await runPostFilter({ pool: getPool(), dryRun: args.dryRun, log: createLogger('post-filter'), recheck: args.recheck });
   },
   'scorer': async (args) => {
     const res = await runScorer({ pool: getPool(), dryRun: args.dryRun, log: createLogger('scorer') });
@@ -71,7 +71,7 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
   },
 };
 
-interface Args { agent: string; dryRun: boolean; channel?: string; limit?: number; now: boolean; once: boolean }
+interface Args { agent: string; dryRun: boolean; channel?: string; limit?: number; now: boolean; once: boolean; recheck: boolean }
 
 function parseArgs(argv: string[]): Args {
   const cmd = argv.find((a) => a.startsWith('agent:'));
@@ -80,7 +80,7 @@ function parseArgs(argv: string[]): Args {
   const limit = argv.find((a) => a.startsWith('--limit='))?.split('=')[1];
   return {
     agent: cmd.slice('agent:'.length), dryRun: argv.includes('--dry-run'), channel,
-    limit: limit ? Number(limit) : undefined, now: argv.includes('--now'), once: argv.includes('--once'),
+    limit: limit ? Number(limit) : undefined, now: argv.includes('--now'), once: argv.includes('--once'), recheck: argv.includes('--recheck'),
   };
 }
 

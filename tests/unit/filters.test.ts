@@ -74,3 +74,28 @@ describe('duplicate filter', () => {
     expect(d.get(2)).toEqual({ pass: true });
   });
 });
+
+describe('audience scope (out_of_scope words and grades)', () => {
+  const cfg = readFiltersConfig();
+  const ot = cfg.off_topic;
+  const post = (text: string, vertical: 'konkoor' | 'nahaei' | 'tizhooshan') => ({ text, hasText: true, vertical });
+  it('rejects kindergarten news for every vertical', () => {
+    expect(offTopicReason(post('رئیس سازمان اعلام کرد شهریهٔ کودکستان‌ها در روزهای تعطیل کسر نمی‌شود و مدارس', 'tizhooshan'), ot))
+      .toMatch(/^off_topic:out_of_scope:/);
+  });
+  it('rejects university and masters news for konkoor', () => {
+    expect(offTopicReason(post('نتایج مصاحبه رشتهٔ فوریت‌های پزشکی دانشگاه آزاد برای داوطلبان اعلام شد', 'konkoor'), ot)).toBe('off_topic:out_of_scope:مصاحبه');
+    expect(offTopicReason(post('زمان ثبت‌نام کنکور ارشد ۱۴۰۶ اعلام شد و داوطلبان باید', 'konkoor'), ot)).toBe('off_topic:out_of_scope:کنکور ارشد');
+  });
+  it('rejects konkur news in the tizhooshan vertical', () => {
+    expect(offTopicReason(post('کارنامهٔ کنکور سراسری ۱۴۰۵ برای داوطلبان مدارس منتشر شد', 'tizhooshan'), ot)).toMatch(/^off_topic:out_of_scope:کنکور/);
+  });
+  it('rejects posts that only name grades outside the audience', () => {
+    expect(offTopicReason(post('نمونه سوال ریاضی پایهٔ دوازدهم با پاسخنامهٔ کامل برای دانش‌آموزان', 'tizhooshan'), ot)).toBe('off_topic:grade:12');
+    expect(offTopicReason(post('نمونه سوال ریاضی پایهٔ نهم فصل دو با پاسخنامهٔ کامل', 'tizhooshan'), ot)).toBeNull();
+  });
+  it('accepts school closures and study posts for nahaei', () => {
+    expect(offTopicReason(post('مدارس اسلامشهر فردا غیرحضوری شد و امتحانات به هفتهٔ بعد رفت', 'nahaei'), ot)).toBeNull();
+    expect(offTopicReason(post('بانک سوالات مفهومی شیمی دوازدهم تجربی همراه با پاسخنامه', 'nahaei'), ot)).toBeNull();
+  });
+});

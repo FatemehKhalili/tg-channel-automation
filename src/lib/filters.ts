@@ -14,7 +14,12 @@ export interface FiltersConfig {
     price_units: string[];
     official_domains: string[];
   };
-  off_topic: { min_chars: number; vertical_keywords: Record<Vertical, string[]> };
+  off_topic: {
+    min_chars: number;
+    vertical_keywords: Record<Vertical, string[]>;
+    out_of_scope?: { all: string[] } & Partial<Record<Vertical, string[]>>;
+    grades?: Partial<Record<Vertical, number[]>>;
+  };
   duplicate: { similarity: number; window_days: number };
 }
 
@@ -30,6 +35,7 @@ export interface FilterPost {
   text: string | null;
   hasText: boolean;
   postedAt: Date;
+  status?: string;
 }
 
 export type Decision = { pass: true } | { pass: false; reason: string };
@@ -76,11 +82,37 @@ export function adReason(post: Pick<FilterPost, 'text' | 'channel'>, cfg: Filter
   return null;
 }
 
-/** Off-topic filter: no text, too short, or none of the vertical's keywords. */
+const ORDINALS: Record<string, number> = {
+  اول: 1, دوم: 2, سوم: 3, چهارم: 4, پنجم: 5, ششم: 6, هفتم: 7, هشتم: 8, نهم: 9, دهم: 10, یازدهم: 11, دوازدهم: 12,
+};
+
+/** School grades named in the text: «پایهٔ نهم», «پایه ۱۲», «کلاس ششم», «دوازدهمی‌ها». */
+export function gradesMentioned(text: string): number[] {
+  const mf = matchForm(text);
+  const found = new Set<number>();
+  const re = / (?:پایه|کلاس)(?: ی)? (\d{1,2}|[^ ]+) /g;
+  for (const m of mf.matchAll(re)) {
+    const w = m[1]!;
+    const n = /^\d+$/.test(w) ? Number(w) : ORDINALS[w];
+    if (n && n >= 1 && n <= 12) found.add(n);
+  }
+  for (const [w, n] of Object.entries(ORDINALS)) if (n >= 9 && mf.includes(` ${w}ی ها `)) found.add(n);
+  return [...found];
+}
+
+/** Off-topic filter: no text, too short, outside our audience, or none of the vertical's keywords. */
 export function offTopicReason(post: Pick<FilterPost, 'text' | 'hasText' | 'vertical'>, cfg: FiltersConfig['off_topic']): string | null {
   if (!post.hasText || !post.text) return 'off_topic:no_text';
   if (normalizeText(post.text).length < cfg.min_chars) return 'off_topic:too_short';
   const mf = matchForm(post.text);
+  const scope = [...(cfg.out_of_scope?.all ?? []), ...(cfg.out_of_scope?.[post.vertical] ?? [])];
+  const out = scope.find((w) => containsPhrase(mf, w));
+  if (out) return `off_topic:out_of_scope:${out}`;
+  const allowed = cfg.grades?.[post.vertical];
+  if (allowed) {
+    const g = gradesMentioned(post.text);
+    if (g.length && !g.some((x) => allowed.includes(x))) return `off_topic:grade:${g.sort((a, b) => a - b).join(',')}`;
+  }
   const kws = cfg.vertical_keywords[post.vertical] ?? [];
   if (!kws.some((k) => containsPhrase(mf, k))) return 'off_topic:no_vertical_keyword';
   return null;

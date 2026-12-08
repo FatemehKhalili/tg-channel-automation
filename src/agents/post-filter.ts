@@ -20,33 +20,52 @@ export async function loadPosts(pool: pg.Pool, where: string, params: unknown[] 
   );
   return rows.map((r) => ({
     id: Number(r.id), permalink: r.permalink, channel: r.channel, vertical: r.vertical,
-    text: r.text_raw, hasText: r.has_text, postedAt: new Date(r.posted_at),
+    text: r.text_raw, hasText: r.has_text, postedAt: new Date(r.posted_at), status: r.status,
   }));
 }
 
-export async function runPostFilter(opts: { pool: pg.Pool; dryRun: boolean; log: Logger; cfg?: FiltersConfig }): Promise<PostFilterResult> {
+/**
+ * recheck: after the vocabulary changed, also re-run posts already rejected as off_topic and posts waiting in
+ * new/scored/selected. A rejected post that now passes goes back to "new"; a waiting post that now fails is rejected.
+ */
+export async function runPostFilter(opts: { pool: pg.Pool; dryRun: boolean; log: Logger; cfg?: FiltersConfig; recheck?: boolean }): Promise<PostFilterResult> {
   const { pool, dryRun, log } = opts;
   const cfg = opts.cfg ?? readFiltersConfig();
-  log.info(`start${dryRun ? ' (dry-run)' : ''}`);
+  log.info(`start${dryRun ? ' (dry-run)' : ''}${opts.recheck ? ' (recheck)' : ''}`);
 
-  const targets = await loadPosts(pool, `p.status = 'new'`);
+  const targets = await loadPosts(pool, opts.recheck
+    ? `p.status in ('new','scored','selected') or (p.status = 'rejected' and p.reject_reason like 'off_topic:%')`
+    : `p.status = 'new'`);
+  const before = new Map(targets.map((t) => [t.id, t.status]));
   const result: PostFilterResult = { checked: targets.length, rejected: 0, byReason: {}, decisions: new Map() };
   if (targets.length === 0) { log.info('end: checked=0 rejected=0'); return result; }
 
   const earliest = new Date(Math.min(...targets.map((t) => t.postedAt.getTime())) - cfg.duplicate.window_days * 86_400_000);
-  const context = await loadPosts(pool, `p.posted_at >= $1 and p.status <> 'new'`, [earliest]);
-  const decisions = runFilters([...targets, ...context], new Set(targets.map((t) => t.id)), cfg);
+  const targetIds = new Set(targets.map((t) => t.id));
+  const context = (await loadPosts(pool, `p.posted_at >= $1 and p.status <> 'new'`, [earliest])).filter((c) => !targetIds.has(c.id));
+  const decisions = runFilters([...targets, ...context], targetIds, cfg);
+  let restored = 0;
 
   for (const [id, d] of decisions) {
     result.decisions.set(id, d.pass ? { pass: true } : { pass: false, reason: d.reason });
-    if (d.pass) continue;
+    if (d.pass) {
+      if (before.get(id) === 'rejected') {
+        restored++;
+        if (!dryRun) await pool.query(`update tg_source_posts set status='new', reject_reason=null where id=$1 and status='rejected'`, [id]);
+      }
+      continue;
+    }
+    if (before.get(id) === 'rejected') {
+      if (!dryRun) await pool.query(`update tg_source_posts set reject_reason=$2 where id=$1`, [id, d.reason]);
+      continue;
+    }
     result.rejected++;
-    const kind = d.reason.startsWith('duplicate:') ? 'duplicate' : d.reason.startsWith('ad:keyword:') ? 'ad:keyword' : d.reason;
+    const kind = d.reason.startsWith('duplicate:') ? 'duplicate' : d.reason.split(':').slice(0, d.reason.startsWith('off_topic:') || d.reason.startsWith('ad:keyword') ? 2 : 3).join(':');
     result.byReason[kind] = (result.byReason[kind] ?? 0) + 1;
     if (!dryRun) {
-      await pool.query(`update tg_source_posts set status = 'rejected', reject_reason = $2 where id = $1 and status = 'new'`, [id, d.reason]);
+      await pool.query(`update tg_source_posts set status = 'rejected', reject_reason = $2 where id = $1 and status in ('new','scored','selected')`, [id, d.reason]);
     }
   }
-  log.info(`end: checked=${result.checked} rejected=${result.rejected} passed=${result.checked - result.rejected} by_reason=${JSON.stringify(result.byReason)}`);
+  log.info(`end: checked=${result.checked} rejected=${result.rejected} restored=${restored} passed=${result.checked - result.rejected} by_reason=${JSON.stringify(result.byReason)}`);
   return result;
 }

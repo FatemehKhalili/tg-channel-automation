@@ -21,7 +21,8 @@
     "agent:writer-pipeline": "tsx src/index.ts agent:pipeline",
     "agent:review-bot": "tsx src/index.ts agent:review-bot",
     "agent:publisher": "tsx src/index.ts agent:publisher",
-    "model:check": "tsx src/tools/model-check.ts"
+    "model:check": "tsx src/tools/model-check.ts",
+    "drafts:withdraw": "tsx src/tools/withdraw-drafts.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
