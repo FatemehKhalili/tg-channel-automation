@@ -1,0 +1,12 @@
+[Unit]
+Description=tg-automation channel-reader
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tg
+WorkingDirectory=/opt/tg-automation
+EnvironmentFile=/opt/tg-automation/.env
+ExecStart=/usr/bin/npm run --silent agent:reader
+TimeoutStartSec=30min

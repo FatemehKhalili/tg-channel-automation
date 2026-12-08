@@ -1,0 +1,10 @@
+[Unit]
+Description=Run channel-reader every 6 hours (02:00, 08:00, 14:00, 20:00 Tehran)
+
+[Timer]
+OnCalendar=*-*-* 02,08,14,20:00:00 Asia/Tehran
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target
