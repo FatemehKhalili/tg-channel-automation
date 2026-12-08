@@ -35,10 +35,10 @@
 
 ```sql
 update tg_sources set active = false where channel in
-  ('tizhooshano','tizhushan_nemunedolati','Nahayi11','amadegi_Nahaeii','NahaeeFinal');
+  ('tizhushan_nemunedolati','NahaeeFinal','amadegi_Nahaeii','Nahayi11');
 ```
 
-(این همان پنج کانال بی‌پست گزارش روز اول است؛ بعد از اولین `npm run agent:reader` یک بار اجرا شود.)
+(در ۸ دسامبر ۲۰۲۶، بعد از اولین اجرای واقعی، این چهار کانال خاموش شدند چون در هفتهٔ گذشته پستی نداشتند. tizhooshano که در گزارش روز اول بی‌پست بود دوباره پست می‌گذارد و روشن ماند. konkur_in و Mrkonkori روشن ماندند تا خطای preview_unavailable در لاگ دیده شود.)
 
 ## پشتیبان دیتابیس
 
