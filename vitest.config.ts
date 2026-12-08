@@ -1,2 +1,3 @@
 import { defineConfig } from 'vitest/config';
-export default defineConfig({ test: { include: ['tests/**/*.test.ts'] } });
+// Database tests share one throwaway database, so files run one after another.
+export default defineConfig({ test: { include: ['tests/**/*.test.ts'], fileParallelism: false } });

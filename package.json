@@ -13,7 +13,10 @@
     "agent:reader": "tsx src/index.ts agent:channel-reader",
     "agent": "tsx src/index.ts",
     "test": "vitest run",
-    "test:unit": "vitest run tests/unit"
+    "test:unit": "vitest run tests/unit",
+    "agent:filter": "tsx src/index.ts agent:post-filter",
+    "label:sample": "tsx src/tools/label-sample.ts",
+    "label:score": "tsx src/tools/label-score.ts"
   },
   "dependencies": {
     "cheerio": "^1.2.0",

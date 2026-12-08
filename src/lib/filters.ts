@@ -1,0 +1,122 @@
+// The three filters of section 8. Pure functions: no database, no network, no model.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { containsPhrase, matchForm, normalize, normalizeText } from './normalize.js';
+import { jaccard, shingles } from './similarity.js';
+import { toAsciiDigits } from './views.js';
+import type { Vertical } from './config.js';
+
+export interface FiltersConfig {
+  ad: {
+    keywords: string[];
+    patterns: string[];
+    contact_words: string[];
+    price_units: string[];
+    official_domains: string[];
+  };
+  off_topic: { min_chars: number; vertical_keywords: Record<Vertical, string[]> };
+  duplicate: { similarity: number; window_days: number };
+}
+
+export function readFiltersConfig(path = join(process.env.PROJECT_ROOT ?? process.cwd(), 'config', 'filters.json')): FiltersConfig {
+  return JSON.parse(readFileSync(path, 'utf8')) as FiltersConfig;
+}
+
+export interface FilterPost {
+  id: number;
+  permalink: string;
+  channel: string;
+  vertical: Vertical;
+  text: string | null;
+  hasText: boolean;
+  postedAt: Date;
+}
+
+export type Decision = { pass: true } | { pass: false; reason: string };
+
+const URL_RE = /(?:https?:\/\/|www\.)[^\s]+|\bt\.me\/[^\s]+/gi;
+const HANDLE_RE = /(?<![\w.])@([A-Za-z][A-Za-z0-9_]{3,31})/g;
+
+/** Ad filter. Returns the first matching rule as "ad:<rule>", or null. */
+export function adReason(post: Pick<FilterPost, 'text' | 'channel'>, cfg: FiltersConfig['ad']): string | null {
+  const raw = post.text ?? '';
+  if (!raw) return null;
+  const mf = matchForm(raw);
+  for (const kw of cfg.keywords) if (containsPhrase(mf, kw)) return `ad:keyword:${kw}`;
+  const ascii = toAsciiDigits(raw);
+  const has = (p: string) => cfg.patterns.includes(p);
+
+  if (has('price')) {
+    // a number followed by a currency word: "2 میلیون تومان", "۴۹۰ هزار تومان", "250,000 تومان"
+    const units = cfg.price_units.map((u) => u.replace(/\s+/g, '\\s*')).join('|');
+    if (new RegExp(`\\d[\\d,٬.]*\\s*(?:هزار|میلیون)?\\s*(?:${units})`).test(ascii)) return 'ad:price';
+  }
+  if (has('phone')) {
+    const digitsJoined = ascii.replace(/(?<=\d)[\s-](?=\d)/g, '');
+    if (/(?:\+98|0098|\b0)9\d{9}\b/.test(digitsJoined) || /\b0\d{2}\d{8}\b/.test(digitsJoined)) return 'ad:phone';
+  }
+  const contactWord = cfg.contact_words.some((w) => containsPhrase(mf, w));
+  if (has('contact_id') && contactWord) {
+    const own = post.channel.toLowerCase();
+    for (const m of raw.matchAll(HANDLE_RE)) {
+      if (m[1]!.toLowerCase() !== own) return 'ad:contact_id';
+    }
+  }
+  if (has('signup_link')) {
+    const signup = ['ثبت نام', 'خرید', 'register', 'signup', 'sign up'].some((w) => containsPhrase(mf, w));
+    if (signup) {
+      for (const m of raw.matchAll(URL_RE)) {
+        const url = m[0].toLowerCase();
+        const official = cfg.official_domains.some((d) => url.includes(d));
+        const ownChannel = url.includes(`t.me/${post.channel.toLowerCase()}`);
+        if (!official && !ownChannel) return 'ad:signup_link';
+      }
+    }
+  }
+  return null;
+}
+
+/** Off-topic filter: no text, too short, or none of the vertical's keywords. */
+export function offTopicReason(post: Pick<FilterPost, 'text' | 'hasText' | 'vertical'>, cfg: FiltersConfig['off_topic']): string | null {
+  if (!post.hasText || !post.text) return 'off_topic:no_text';
+  if (normalizeText(post.text).length < cfg.min_chars) return 'off_topic:too_short';
+  const mf = matchForm(post.text);
+  const kws = cfg.vertical_keywords[post.vertical] ?? [];
+  if (!kws.some((k) => containsPhrase(mf, k))) return 'off_topic:no_vertical_keyword';
+  return null;
+}
+
+/**
+ * Runs all three filters over a set of posts. `posts` must hold every post of
+ * the duplicate window (the earlier ones too), so a copy can be matched against
+ * the original. Returns a decision for every post in `targets`.
+ * A post is a duplicate of an earlier post (by posted_at, then id) in the last
+ * window_days whose normalized text is more than `similarity` alike.
+ */
+export function runFilters(posts: FilterPost[], targetIds: Set<number>, cfg: FiltersConfig): Map<number, Decision> {
+  const sorted = [...posts].sort((a, b) => a.postedAt.getTime() - b.postedAt.getTime() || a.id - b.id);
+  const sh = new Map<number, Set<string>>();
+  for (const p of sorted) if (p.hasText && p.text) sh.set(p.id, shingles(normalize(p.text)));
+  const windowMs = cfg.duplicate.window_days * 86_400_000;
+
+  const out = new Map<number, Decision>();
+  for (let i = 0; i < sorted.length; i++) {
+    const p = sorted[i]!;
+    if (!targetIds.has(p.id)) continue;
+    const reason = adReason(p, cfg.ad) ?? offTopicReason(p, cfg.off_topic) ?? duplicateReason(p, i);
+    out.set(p.id, reason ? { pass: false, reason } : { pass: true });
+  }
+  return out;
+
+  function duplicateReason(p: FilterPost, idx: number): string | null {
+    const mine = sh.get(p.id);
+    if (!mine || mine.size === 0) return null;
+    for (let j = idx - 1; j >= 0; j--) {
+      const q = sorted[j]!;
+      if (p.postedAt.getTime() - q.postedAt.getTime() > windowMs) break;
+      const theirs = sh.get(q.id);
+      if (theirs && jaccard(mine, theirs) > cfg.duplicate.similarity) return `duplicate:${q.permalink}`;
+    }
+    return null;
+  }
+}

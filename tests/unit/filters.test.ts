@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { adReason, offTopicReason, readFiltersConfig, runFilters, type FilterPost } from '../../src/lib/filters.js';
+
+const cfg = readFiltersConfig();
+const ad = (text: string, channel = 'city_konkur') => adReason({ text, channel }, cfg.ad);
+
+describe('ad filter', () => {
+  it('section 8 example: discount + contact id', () => {
+    expect(ad('دورهٔ جمع‌بندی با ۴۰ درصد تخفیف، برای ثبت‌نام به آیدی زیر پیام بدهید @konkur_admin')).toBe('ad:keyword:تخفیف');
+  });
+  it('price', () => {
+    expect(ad('پکیج کامل جمع‌بندی فقط ۴۹۰ هزار تومان')).toBe('ad:price');
+    expect(ad('هزینه: 2,500,000 تومان')).toBe('ad:price');
+  });
+  it('phone numbers, with or without spaces', () => {
+    expect(ad('برای مشاوره تماس بگیرید ۰۹۱۲ ۱۲۳ ۴۵۶۷')).toBe('ad:phone');
+    expect(ad('تلفن 02188776655')).toBe('ad:phone');
+  });
+  it('a contact handle with a contact word', () => {
+    expect(ad('برای مشاوره رایگان به آیدی @moshaver_konkur پیام بدهید')).toBe('ad:contact_id');
+  });
+  it('does not count the channel signing its own posts', () => {
+    expect(ad('برنامهٔ مطالعاتی هفتهٔ اول دی برای ثبت نام نکرده‌ها\n@City_Konkur')).toBeNull();
+  });
+  it('a sign-up link that is not official', () => {
+    expect(ad('برای ثبت نام کلاس از لینک زیر استفاده کنید https://porsline.ir/s/abc')).toBe('ad:signup_link');
+  });
+  it('an official sign-up link is not an ad', () => {
+    expect(ad('مهلت ثبت‌نام آزمون سراسری تمدید شد. https://sanjesh.org/news/1')).toBeNull();
+  });
+  it('plain news is not an ad', () => {
+    expect(ad('سازمان سنجش اعلام کرد مهلت ثبت‌نام آزمون سراسری ۱۴۰۵ تا ۱۲ بهمن تمدید شد')).toBeNull();
+  });
+});
+
+describe('off-topic filter', () => {
+  const ot = (text: string | null, vertical: 'konkoor' | 'nahaei' | 'tizhooshan' = 'konkoor', hasText = true) =>
+    offTopicReason({ text, hasText, vertical }, cfg.off_topic);
+  it('no text', () => expect(ot(null, 'konkoor', false)).toBe('off_topic:no_text'));
+  it('section 8 example: too short', () => expect(ot('صبح‌تون بخیر 🌸')).toBe('off_topic:too_short'));
+  it('no keyword of its own vertical', () => {
+    expect(ot('امروز هوا خیلی خوب است و همه به پارک رفتند تا قدم بزنند')).toBe('off_topic:no_vertical_keyword');
+  });
+  it('keyword of the vertical, written with or without hamza', () => {
+    expect(ot('برنامه امتحانات پایه دوازدهم برای دی ماه منتشر شد', 'nahaei')).toBeNull();
+    expect(ot('نتایج آزمون ورودی مدارس نمونه دولتی پایهٔ نهم اعلام شد', 'tizhooshan')).toBeNull();
+  });
+});
+
+describe('duplicate filter', () => {
+  const base = new Date('2026-12-01T08:00:00Z').getTime();
+  const post = (id: number, channel: string, hours: number, text: string): FilterPost => ({
+    id, permalink: `https://t.me/${channel}/${id}`, channel, vertical: 'konkoor', text, hasText: true,
+    postedAt: new Date(base + hours * 3_600_000),
+  });
+  const news = 'سازمان سنجش اعلام کرد مهلت ثبت‌نام آزمون سراسری کنکور ۱۴۰۵ تا ساعت ۲۴ روز ۱۲ بهمن تمدید شد و تمدید دوباره ندارد';
+
+  it('section 8 example: same news in several channels, the first stays', () => {
+    const posts = [
+      post(1, 'konkur_in', 0, news),
+      post(2, 'city_konkur', 1, `📣 ${news} 🔴`),
+      post(3, 'konkoorex', 2, `${news}.`),
+      post(4, 'Mrkonkori', 3, 'نکات مهم فصل سوم شیمی برای کنکور: تست‌های سال قبل را دوباره حل کنید و رتبه بگیرید'),
+    ];
+    const d = runFilters(posts, new Set([1, 2, 3, 4]), cfg);
+    expect(d.get(1)).toEqual({ pass: true });
+    expect(d.get(2)).toEqual({ pass: false, reason: 'duplicate:https://t.me/konkur_in/1' });
+    expect(d.get(3)).toMatchObject({ pass: false });
+    expect(d.get(4)).toEqual({ pass: true });
+  });
+
+  it('a copy older than the 7-day window is not a duplicate', () => {
+    const d = runFilters([post(1, 'a_chan', 0, news), post(2, 'b_chan', 24 * 8, news)], new Set([2]), cfg);
+    expect(d.get(2)).toEqual({ pass: true });
+  });
+});

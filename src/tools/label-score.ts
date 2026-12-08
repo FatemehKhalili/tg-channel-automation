@@ -1,0 +1,48 @@
+// Compares the hand labels with the filter's decisions and prints the accuracy
+// table for docs/accuracy.md. Usage: npm run label:score -- labels/labels_200.csv
+import { readFileSync } from 'node:fs';
+import { parseCsv } from '../lib/csv.js';
+
+const file = process.argv[2] ?? 'labels/labels_200.csv';
+const [header, ...rows] = parseCsv(readFileSync(file, 'utf8'));
+const col = (name: string) => header!.findIndex((h) => h.trim().startsWith(name));
+const iD = col('تصمیم فیلتر'), iR = col('دلیل فیلتر'), iL = col('برچسب من'), iLink = col('لینک');
+
+const norm = (s: string) => {
+  const t = s.trim();
+  if (/^(قبول|ق|accept|a|1)$/i.test(t)) return 'قبول';
+  if (/^(رد|ر|reject|r|0)$/i.test(t)) return 'رد';
+  return '';
+};
+
+let labelled = 0, agree = 0, tp = 0, fp = 0, fn = 0, tn = 0;
+const perFilter: Record<string, { rejected: number; correct: number }> = {};
+const mistakes: string[] = [];
+for (const r of rows) {
+  const human = norm(r[iL] ?? '');
+  if (!human) continue;
+  labelled++;
+  const filt = (r[iD] ?? '').trim();
+  const reason = (r[iR] ?? '').trim();
+  const kind = reason.startsWith('duplicate') ? 'تکراری' : reason.startsWith('ad') ? 'تبلیغ' : reason.startsWith('off_topic') ? 'خارج از موضوع' : '';
+  if (filt === human) agree++;
+  else mistakes.push(`- ${r[iLink]}: فیلتر «${filt}»${reason ? ` (${reason})` : ''}، برچسب دستی «${human}»`);
+  if (filt === 'رد' && human === 'رد') tp++;
+  if (filt === 'رد' && human === 'قبول') fp++;
+  if (filt === 'قبول' && human === 'رد') fn++;
+  if (filt === 'قبول' && human === 'قبول') tn++;
+  if (kind) {
+    perFilter[kind] ??= { rejected: 0, correct: 0 };
+    perFilter[kind].rejected++;
+    if (human === 'رد') perFilter[kind].correct++;
+  }
+}
+const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)}٪` : '—');
+console.log(`## نتیجهٔ سنجش فیلترها (${file})\n`);
+console.log(`- پست‌های برچسب‌خورده: ${labelled}`);
+console.log(`- تطابق کل فیلتر با برچسب دستی: ${pct(agree, labelled)} (هدف: ۸۵٪)`);
+console.log(`- رد درست: ${tp}، رد اشتباه: ${fp}، قبول اشتباه: ${fn}، قبول درست: ${tn}\n`);
+console.log('| فیلتر | تعداد رد | درست | دقت |\n|---|---|---|---|');
+for (const [k, v] of Object.entries(perFilter)) console.log(`| ${k} | ${v.rejected} | ${v.correct} | ${pct(v.correct, v.rejected)} |`);
+console.log(`\n### موارد اشتباه (${mistakes.length})\n`);
+console.log(mistakes.join('\n'));
