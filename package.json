@@ -16,11 +16,19 @@
     "test:unit": "vitest run tests/unit",
     "agent:filter": "tsx src/index.ts agent:post-filter",
     "label:sample": "tsx src/tools/label-sample.ts",
-    "label:score": "tsx src/tools/label-score.ts"
+    "label:score": "tsx src/tools/label-score.ts",
+    "agent:scorer": "tsx src/index.ts agent:scorer",
+    "agent:writer-pipeline": "tsx src/index.ts agent:pipeline",
+    "agent:review-bot": "tsx src/index.ts agent:review-bot",
+    "agent:publisher": "tsx src/index.ts agent:publisher",
+    "model:check": "tsx src/tools/model-check.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "ajv": "^8.20.0",
     "cheerio": "^1.2.0",
     "dotenv": "^18.0.10",
+    "grammy": "^1.48.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {

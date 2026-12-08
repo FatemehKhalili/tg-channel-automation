@@ -1,0 +1,11 @@
+{
+  "_doc": "Official sites and the name shown in the source line of our posts (section 5, ارجاع). A link to any other site is not treated as official.",
+  "domains": {
+    "sanjesh.org": "سازمان سنجش",
+    "medu.ir": "آموزش و پرورش",
+    "medu.gov.ir": "آموزش و پرورش",
+    "sampad.gov.ir": "سمپاد",
+    "msrt.ir": "وزارت علوم",
+    "mohe.gov.ir": "وزارت علوم"
+  }
+}

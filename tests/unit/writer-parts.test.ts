@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { copyGate, readWhitelist } from '../../src/lib/copy-gate.js';
+import { checkFields, render, sourceRef, readOfficialSources, visibleLength } from '../../src/lib/render.js';
+import { readCharter } from '../../src/lib/scoring.js';
+import { buildWriterPrompt } from '../../src/agents/channel-writer.js';
+import { readPrompt } from '../../src/lib/llm.js';
+import { entitiesToHtml } from '../../src/lib/tg-html.js';
+import { classifyByRules, readPostTypesConfig } from '../../src/lib/classify.js';
+import { readFiltersConfig } from '../../src/lib/filters.js';
+import { dueSlot } from '../../src/agents/publisher.js';
+
+const charter = readCharter('konkoor');
+const fields = {
+  hook: 'دو روز دیگر برای ثبت‌نام وقت دارید.',
+  body: 'مهلت ثبت‌نام آزمون سراسری ۱۴۰۵ تا پایان روز ۱۲ بهمن است. بعد از این تاریخ راه دیگری برای شرکت در آزمون امسال وجود ندارد.',
+  takeaway: 'اگر ثبت‌نامتان را انجام نداده‌اید، امشب انجامش بدهید، نه فردا.',
+};
+
+describe('copy gate (section 5 examples)', () => {
+  const wl = readWhitelist().filter((p) => p !== 'آزمون سراسری'); // the doc example counts these words
+  const src = [{ permalink: 'https://t.me/konkur_in/8842', text: 'مهلت ثبت‌نام آزمون سراسری ۱۴۰۵ تا ساعت ۲۴ روز ۱۲ بهمن تمدید شد' }];
+  it('blocks the bad draft with an 11-word shared run', () => {
+    const r = copyGate('مهلت ثبت‌نام آزمون سراسری ۱۴۰۵ تا ساعت ۲۴ روز ۱۲ بهمن فرصت دارید', src, wl);
+    expect(r.longest).toBe(11);
+    expect(r.pass).toBe(false);
+  });
+  it('passes the good draft', () => {
+    const r = copyGate('دو روز دیگر برای ثبت‌نام وقت دارید؛ مهلت تا پایان ۱۲ بهمن است', src, wl);
+    expect(r.pass).toBe(true);
+    expect(r.longest).toBeLessThanOrEqual(2);
+  });
+  it('does not count whitelisted official phrases', () => {
+    const r = copyGate('سازمان سنجش آموزش کشور اعلام کرد', [{ permalink: 'x', text: 'به گزارش سازمان سنجش آموزش کشور' }], readWhitelist());
+    expect(r.longest).toBe(0);
+  });
+});
+
+describe('render and field limits', () => {
+  it('renders in layout order with source link and signature, escaped', () => {
+    const html = render({ ...fields, takeaway: 'A & B < C.' }, charter, { url: 'https://sanjesh.org/x?a=1&b=2', name: 'سازمان سنجش' });
+    const parts = html.split('\n\n');
+    expect(parts).toHaveLength(5);
+    expect(parts[0]).toBe(`<b>${fields.hook}</b>`);
+    expect(parts[2]).toBe('A &amp; B &lt; C.');
+    expect(parts[3]).toBe('منبع: <a href="https://sanjesh.org/x?a=1&amp;b=2">سازمان سنجش</a>');
+    expect(parts[4]).toBe(charter.signature);
+  });
+  it('accepts the section 10 example and rejects a long hook and a one-sentence body', () => {
+    const html = render(fields, charter, null);
+    expect(checkFields(fields, html, charter)).toEqual([]);
+    const bad = { ...fields, hook: 'این یک جملهٔ خیلی خیلی طولانی است که بیش از دوازده کلمه دارد و نباید قبول شود', body: 'فقط یک جمله.' };
+    const problems = checkFields(bad, render(bad, charter, null), charter);
+    expect(problems.join(' ')).toMatch(/hook has/);
+    expect(problems.join(' ')).toMatch(/body has 1/);
+  });
+  it('counts visible length without tags', () => {
+    expect(visibleLength('<b>ab</b> &amp;')).toBe(4);
+  });
+  it('links an official source by name, otherwise the source channel post', () => {
+    const off = readOfficialSources();
+    expect(sourceRef('https://www.sanjesh.org/news/1', 'https://t.me/a/1', 'a', off).name).toBe('سازمان سنجش');
+    expect(sourceRef('https://someblog.ir/x', 'https://t.me/konkur_in/5', 'konkur_in', off)).toEqual({ url: 'https://t.me/konkur_in/5', name: '@konkur_in' });
+  });
+});
+
+describe('writer prompt', () => {
+  it('fills charter fields and has no placeholder left', () => {
+    const p = buildWriterPrompt(readPrompt('writer').text, charter, []);
+    expect(p).toContain(charter.audience);
+    expect(p).not.toMatch(/\{charter\./);
+    expect(p).not.toContain('{examples}');
+  });
+});
+
+describe('edited text back to HTML', () => {
+  it('keeps links and bold, escapes the rest', () => {
+    expect(entitiesToHtml('see a<b', [{ type: 'text_link', offset: 0, length: 3, url: 'https://x.ir' }, { type: 'bold', offset: 4, length: 1 }]))
+      .toBe('<a href="https://x.ir">see</a> <b>a</b>&lt;b');
+  });
+});
+
+describe('rule classification', () => {
+  const t = readPostTypesConfig(); const ad = readFiltersConfig().ad;
+  it.each([
+    ['سازمان سنجش اعلام کرد ثبت‌نام آزمون سراسری از ۱۲ بهمن آغاز می‌شود', 'official_news'],
+    ['آخرین فرصت انتخاب رشته تا پنجشنبه', 'deadline'],
+    ['در این تیپ سوال اول دامنه را بنویسید و بعد گزینه‌ها را بررسی کنید', 'study_content'],
+    ['خسته‌ای ولی نزدیکی، ادامه بده', 'motivation'],
+    ['شما کدام درس را اول می‌خوانید؟ نظرسنجی', 'social'],
+  ])('%s -> %s', (text, type) => {
+    expect(classifyByRules(text, 'konkur_in', t, ad)).toBe(type);
+  });
+});
+
+describe('publish slots', () => {
+  it('a slot is due for 90 minutes after its time (Tehran)', () => {
+    // 09:40 Tehran = 06:10 UTC
+    expect(dueSlot(charter, new Date('2026-12-08T06:10:00Z'))).not.toBeNull();
+    // 11:30 Tehran: 09:30 slot is past its window, 13:00 not yet
+    expect(dueSlot(charter, new Date('2026-12-08T08:00:00Z'))).toBeNull();
+  });
+});

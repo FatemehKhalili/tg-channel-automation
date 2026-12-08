@@ -43,3 +43,12 @@ update tg_sources set active = false where channel in
 ## پشتیبان دیتابیس
 
 [پس از ساخت پروژهٔ سوپابیس پر می‌شود]
+
+## اجرای آزمایشی پایپ‌لاین (پیش از سرور)
+
+1. در .env: `MODEL_PROVIDER`، `MODEL_API_KEY`، `MODEL_NAME`، `TELEGRAM_REVIEW_CHAT_ID` (گروه تأیید) و `TELEGRAM_PUBLISH_CHAT_ID` (کانال آزمایشی).
+2. `npm run model:check`: فهرست مدل‌ها و یک فراخوانی آزمایشی.
+3. `npm run agent:reader && npm run agent:filter`
+4. `npm run agent:writer-pipeline -- --limit=6`: امتیازدهی، طبقه‌بندی other، استخراج واقعیت، نوشتن پیش‌نویس.
+5. `npm run agent:review-bot`: کارت‌ها در گروه تأیید؛ تا وقتی تصمیم‌ها گرفته می‌شود روشن بماند.
+6. `npm run agent:publisher -- --now`: پیش‌نویس‌های تأییدشده در کانال آزمایشی.

@@ -1,6 +1,9 @@
 {
   "selection": {
-    "weights": { "engagement": 0.6, "relevance": 0.4 },
+    "weights": {
+      "engagement": 0.6,
+      "relevance": 0.4
+    },
     "min_per_vertical": 3,
     "max_per_vertical": 6
   },
@@ -17,5 +20,11 @@
     "covers_weight": 0.5,
     "covers_hits_cap": 3
   },
-  "content_path_min_age_hours": 24
+  "content_path_min_age_hours": 24,
+  "content_path_max_age_hours": 96,
+  "news_path_max_age_hours": 72,
+  "news_confirm": {
+    "other_channel_similarity": 0.3,
+    "window_hours": 48
+  }
 }

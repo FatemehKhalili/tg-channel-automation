@@ -1,0 +1,77 @@
+// publisher (section 12). Publishes approved drafts in each charter's publish slots and records message id,
+// exact time and draft id. Before delivery 3 is accepted, nothing goes to the real channels: set
+// TELEGRAM_PUBLISH_CHAT_ID to the test channel and every channel publishes there.
+import { Bot } from 'grammy';
+import type pg from 'pg';
+import { VERTICALS } from '../lib/config.js';
+import type { Logger } from '../lib/log.js';
+import { readCharter, type Charter } from '../lib/scoring.js';
+
+const NEWS = new Set(['official_news', 'deadline']);
+const SLOT_GRACE_MIN = 90;
+
+/** Minutes since midnight in Asia/Tehran. */
+export function tehranMinutes(d: Date): number {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d);
+  const h = Number(parts.find((p) => p.type === 'hour')!.value);
+  const m = Number(parts.find((p) => p.type === 'minute')!.value);
+  return h * 60 + m;
+}
+
+/** The slot (as a Date) that is due now, or null. A slot is due for SLOT_GRACE_MIN minutes after its time. */
+export function dueSlot(charter: Charter, now: Date): Date | null {
+  const nowMin = tehranMinutes(now);
+  for (const s of [...charter.publish_slots].sort().reverse()) {
+    const [h, m] = s.split(':').map(Number) as [number, number];
+    const slotMin = h * 60 + m;
+    if (nowMin >= slotMin && nowMin - slotMin <= SLOT_GRACE_MIN) return new Date(now.getTime() - (nowMin - slotMin) * 60_000);
+  }
+  return null;
+}
+
+export async function runPublisher(opts: {
+  pool: pg.Pool; token: string; log: Logger; dryRun: boolean;
+  /** Ignore the slots and publish every approved draft now (for the test run). */
+  now?: boolean; overrideChat?: string; at?: Date;
+}) {
+  const { pool, log, dryRun } = opts;
+  const at = opts.at ?? new Date();
+  const bot = new Bot(opts.token);
+  let published = 0;
+  log.info(`start${dryRun ? ' (dry-run)' : ''}${opts.now ? ' (all approved, now)' : ''}`);
+  for (const slug of VERTICALS) {
+    const charter = readCharter(slug);
+    const chat = opts.overrideChat || charter.telegram_chat;
+    if (!opts.overrideChat && chat.includes('نام_کانال')) { log.warn(`${slug}: telegram_chat is still a placeholder; skipped`); continue; }
+    let limit = 1000;
+    if (!opts.now) {
+      const slot = dueSlot(charter, at);
+      if (!slot) continue;
+      const { rows } = await pool.query(`select 1 from tg_posts where channel_slug=$1 and published_at >= $2 limit 1`, [slug, slot]);
+      if (rows.length) continue; // this slot is already used
+      limit = 1;
+    }
+    const { rows: drafts } = await pool.query(
+      `select id, post_type, coalesce(human_edit, rendered) as text from tg_drafts
+        where channel_slug=$1 and status='approved' order by decided_at limit $2`, [slug, limit]);
+    for (const d of drafts) {
+      if (dryRun) { log.info(`would publish draft #${d.id} to ${chat}`); continue; }
+      const msg = await bot.api.sendMessage(chat, d.text, {
+        parse_mode: 'HTML', link_preview_options: { is_disabled: NEWS.has(d.post_type) },
+      });
+      const client = await pool.connect();
+      try {
+        await client.query('begin');
+        await client.query(
+          `insert into tg_posts (draft_id, channel_slug, tg_message_id, published_at) values ($1,$2,$3,to_timestamp($4))`,
+          [d.id, slug, msg.message_id, msg.date]);
+        await client.query(`update tg_drafts set status='published' where id=$1`, [d.id]);
+        await client.query('commit');
+      } catch (err) { await client.query('rollback'); throw err; } finally { client.release(); }
+      published++;
+      log.info(`draft #${d.id} published to ${chat} as message ${msg.message_id}`);
+    }
+  }
+  log.info(`end: published=${published}`);
+  return { published };
+}
