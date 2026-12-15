@@ -52,3 +52,13 @@ update tg_sources set active = false where channel in
 4. `npm run agent:writer-pipeline -- --limit=6`: امتیازدهی، طبقه‌بندی other، استخراج واقعیت، نوشتن پیش‌نویس.
 5. `npm run agent:review-bot`: کارت‌ها در گروه تأیید؛ تا وقتی تصمیم‌ها گرفته می‌شود روشن بماند.
 6. `npm run agent:publisher -- --now`: پیش‌نویس‌های تأییدشده در کانال آزمایشی.
+
+## اجرای محلی روی مک (تا وقتی سرور نداریم)
+
+از ۱۶ دسامبر ۲۰۲۶ خواننده با launchd روی لپ‌تاپ زمان‌بندی شده است. فایل آن `deploy/launchd/com.tg-automation.channel-reader.plist` است و ساعت‌ها به وقت محلی مک (تهران) است: ۰۲:۰۰، ۰۸:۰۰، ۱۴:۰۰، ۲۰:۰۰. اگر مک در آن ساعت خواب باشد، launchd اجرا را یک بار پس از بیدار شدن انجام می‌دهد. اینترنت (و در صورت نیاز VPN) باید وصل باشد.
+
+- نصب: `cp deploy/launchd/com.tg-automation.channel-reader.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.tg-automation.channel-reader.plist`
+- اجرای فوری: `launchctl kickstart gui/$(id -u)/com.tg-automation.channel-reader`
+- وضعیت: `launchctl print gui/$(id -u)/com.tg-automation.channel-reader`
+- لاگ: `logs/launchd-channel-reader.out.log` و `logs/channel-reader.log`
+- برداشتن: `launchctl bootout gui/$(id -u)/com.tg-automation.channel-reader`

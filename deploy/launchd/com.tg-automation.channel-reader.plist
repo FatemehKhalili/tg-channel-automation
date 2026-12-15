@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Local (macOS) schedule for channel-reader while there is no server.
+     Times are the Mac's local time (Asia/Tehran): 02:00, 08:00, 14:00, 20:00.
+     If the Mac is asleep at a slot, launchd runs it once on wake. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.tg-automation.channel-reader</string>
+  <key>WorkingDirectory</key>
+  <string>/Users/fatima/tg-channel-automation</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/npm</string>
+    <string>run</string>
+    <string>agent:reader</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>2</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>14</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>20</integer><key>Minute</key><integer>0</integer></dict>
+  </array>
+  <key>StandardOutPath</key>
+  <string>/Users/fatima/tg-channel-automation/logs/launchd-channel-reader.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/fatima/tg-channel-automation/logs/launchd-channel-reader.err.log</string>
+</dict>
+</plist>
