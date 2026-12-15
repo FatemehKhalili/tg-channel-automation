@@ -2,11 +2,14 @@
 // table for docs/accuracy.md. Usage: npm run label:score -- labels/labels_200.csv
 import { readFileSync } from 'node:fs';
 import { parseCsv } from '../lib/csv.js';
+import { classifyByRules, readPostTypesConfig, POST_TYPES } from '../lib/classify.js';
+import { readFiltersConfig } from '../lib/filters.js';
 
 const file = process.argv[2] ?? 'labels/labels_200.csv';
 const [header, ...rows] = parseCsv(readFileSync(file, 'utf8'));
 const col = (name: string) => header!.findIndex((h) => h.trim().startsWith(name));
 const iD = col('تصمیم فیلتر'), iR = col('دلیل فیلتر'), iL = col('برچسب من'), iLink = col('لینک');
+const iT = col('نوع پست'), iText = col('متن'), iCh = col('کانال');
 
 const norm = (s: string) => {
   const t = s.trim();
@@ -46,3 +49,30 @@ console.log('| فیلتر | تعداد رد | درست | دقت |\n|---|---|---|
 for (const [k, v] of Object.entries(perFilter)) console.log(`| ${k} | ${v.rejected} | ${v.correct} | ${pct(v.correct, v.rejected)} |`);
 console.log(`\n### موارد اشتباه (${mistakes.length})\n`);
 console.log(mistakes.join('\n'));
+
+// Rule-based post type (section 9) against the hand "نوع پست" column.
+const typeCfg = readPostTypesConfig();
+const adCfg = readFiltersConfig().ad;
+let typed = 0, typeAgree = 0;
+const perType: Record<string, { human: number; correct: number }> = {};
+const typeMistakes: string[] = [];
+for (const r of rows) {
+  const human = (r[iT] ?? '').trim();
+  if (!(POST_TYPES as readonly string[]).includes(human)) continue;
+  typed++;
+  const rule = classifyByRules(r[iText] ?? null, (r[iCh] ?? '').trim(), typeCfg, adCfg);
+  perType[human] ??= { human: 0, correct: 0 };
+  perType[human].human++;
+  if (rule === human) { typeAgree++; perType[human].correct++; }
+  else typeMistakes.push(`- ${r[iLink]}: قانون «${rule}»، برچسب دستی «${human}»`);
+}
+if (typed) {
+  console.log(`\n## نتیجهٔ سنجش طبقه‌بندی قانونی نوع پست\n`);
+  console.log(`- پست‌های دارای برچسب نوع: ${typed}`);
+  console.log(`- تطابق کل: ${pct(typeAgree, typed)}`);
+  console.log(`- (پست‌هایی که قانون other داده به مدل می‌روند؛ این عدد دقت خود قانون است)\n`);
+  console.log('| نوع (برچسب دستی) | تعداد | قانون درست گفت | دقت |\n|---|---|---|---|');
+  for (const [k, v] of Object.entries(perType)) console.log(`| ${k} | ${v.human} | ${v.correct} | ${pct(v.correct, v.human)} |`);
+  console.log(`\n### موارد اشتباه طبقه‌بندی (${typeMistakes.length})\n`);
+  console.log(typeMistakes.join('\n'));
+}
