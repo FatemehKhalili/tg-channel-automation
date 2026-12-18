@@ -17,7 +17,18 @@ export interface PostTypesConfig {
   social_words: string[];
   study_words: string[];
   motivation_words: string[];
+  deadline_strong?: string[];
+  closure_subjects?: string[];
+  closure_words?: string[];
+  exam_doc_words?: string[];
+  social_max_chars?: number;
+  social_markers?: string[];
+  strong_study_words?: string[];
+  guide_words?: string[];
 }
+
+const PHONE_OR_URL = /(?:https?:\/\/|www\.)\S+|(?:\+98|0098|\b0)\d[\d\s-]{8,12}\d/gi;
+const HANDLE = /@[A-Za-z0-9_]+/g;
 
 export function readPostTypesConfig(path = join(process.env.PROJECT_ROOT ?? process.cwd(), 'config', 'post_types.json')): PostTypesConfig {
   return JSON.parse(readFileSync(path, 'utf8')) as PostTypesConfig;
@@ -42,12 +53,27 @@ export function classifyByRules(text: string | null, channel: string, cfg: PostT
   if (adReason({ text, channel }, adCfg)) return 'ad';
   const hay = matchForm(text);
   const date = hasDate(text, cfg);
+  // the text without links, phone numbers and @handles (a source's fixed signature)
+  const body = toAsciiDigits(text).replace(PHONE_OR_URL, ' ').replace(HANDLE, ' ');
+  const bodyLen = matchForm(body).trim().length;
+
+  if (date && anyOf(hay, cfg.deadline_strong ?? [])) return 'deadline';
   const official = anyOf(hay, cfg.official_orgs);
-  if (official && (date || anyOf(hay, cfg.announce_words))) return 'official_news';
+  const announced = anyOf(hay, cfg.announce_words);
+  if (official && (date || announced)) return 'official_news';
+  if (anyOf(hay, cfg.closure_subjects ?? []) && anyOf(hay, cfg.closure_words ?? [])) return 'official_news';
+  if (announced && anyOf(hay, cfg.exam_doc_words ?? [])) return 'official_news';
   if (date && anyOf(hay, cfg.deadline_words)) return 'deadline';
+
   if (anyOf(hay, cfg.social_words)) return 'social';
-  if (countOf(hay, cfg.study_words) >= 1) return 'study_content';
-  const hasNumber = /[0-9]/.test(toAsciiDigits(text));
+  if (!date && bodyLen <= (cfg.social_max_chars ?? 0) && anyOf(hay, cfg.social_markers ?? [])) return 'social';
+
+  const guide = anyOf(hay, cfg.guide_words ?? []);
+  const strong = cfg.strong_study_words ? countOf(hay, cfg.strong_study_words) : 0;
+  const weak = countOf(hay, cfg.study_words);
+  if (cfg.strong_study_words ? strong >= 1 || (!guide && weak >= 2) : weak >= 1) return 'study_content';
+
+  const hasNumber = /[0-9]/.test(body);
   if (!hasNumber && anyOf(hay, cfg.motivation_words)) return 'motivation';
   return 'other';
 }
