@@ -24,6 +24,7 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
     const res = await runChannelReader({
       dryRun: args.dryRun,
       onlyChannel: args.channel,
+      sinceDays: args.sinceDays,
       pool: args.dryRun ? undefined : getPool(),
       log,
     });
@@ -71,16 +72,18 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
   },
 };
 
-interface Args { agent: string; dryRun: boolean; channel?: string; limit?: number; now: boolean; once: boolean; recheck: boolean }
+interface Args { agent: string; dryRun: boolean; channel?: string; limit?: number; now: boolean; once: boolean; recheck: boolean; sinceDays?: number }
 
 function parseArgs(argv: string[]): Args {
   const cmd = argv.find((a) => a.startsWith('agent:'));
   if (!cmd) throw new Error(`usage: agent:<name> [--dry-run] [--channel=<name>]\nagents: ${Object.keys(AGENTS).join(', ')}`);
   const channel = argv.find((a) => a.startsWith('--channel='))?.split('=')[1];
   const limit = argv.find((a) => a.startsWith('--limit='))?.split('=')[1];
+  const sinceDays = argv.find((a) => a.startsWith('--since-days='))?.split('=')[1];
   return {
     agent: cmd.slice('agent:'.length), dryRun: argv.includes('--dry-run'), channel,
     limit: limit ? Number(limit) : undefined, now: argv.includes('--now'), once: argv.includes('--once'), recheck: argv.includes('--recheck'),
+    sinceDays: sinceDays ? Number(sinceDays) : undefined,
   };
 }
 

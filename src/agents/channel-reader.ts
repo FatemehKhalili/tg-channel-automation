@@ -12,6 +12,8 @@ export interface ReaderOptions extends FetchPageOptions {
   onlyChannel?: string;
   /** posts to collect on the first run of a channel (median of last 30, section 9) */
   backfillPosts?: number;
+  /** read back until posts older than this many days are reached (manual catch-up, e.g. --since-days=3) */
+  sinceDays?: number;
   /** pause between requests, ms; default random 2000–3000 */
   pauseMs?: () => number;
   sources?: SourceRow[];
@@ -92,8 +94,9 @@ export async function runChannelReader(opts: ReaderOptions): Promise<ReaderResul
       const collected = new Map<number, ParsedPost>();
       let subscribers: number | null = null;
       let before: number | undefined;
-      // One request per channel on a normal run; more only for the first backfill.
-      for (let page = 0; page < 5; page++) {
+      const cutoff = opts.sinceDays ? now().getTime() - opts.sinceDays * 86_400_000 : null;
+      // One request per channel on a normal run; more only for the first backfill or --since-days.
+      for (let page = 0; page < (cutoff ? 40 : 5); page++) {
         if (!first) await sleep(pause());
         first = false;
         const html = await fetchChannelPage(src.channel, before, opts);
@@ -101,7 +104,10 @@ export async function runChannelReader(opts: ReaderOptions): Promise<ReaderResul
         if (page === 0) subscribers = parsed.subscribers;
         if (parsed.posts.length === 0) break;
         for (const p of parsed.posts) collected.set(p.postId, p);
-        if (collected.size >= want) break;
+        if (cutoff) {
+          const oldest = Math.min(...parsed.posts.map((p) => Date.parse(p.postedAt)));
+          if (oldest < cutoff) break;
+        } else if (collected.size >= want) break;
         const minId = Math.min(...parsed.posts.map((p) => p.postId));
         if (before !== undefined && minId >= before) break;
         before = minId;
