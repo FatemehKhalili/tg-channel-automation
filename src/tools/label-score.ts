@@ -1,11 +1,17 @@
 // Compares the hand labels with the filter's decisions and prints the accuracy
 // table for docs/accuracy.md. Usage: npm run label:score -- labels/labels_200.csv
+import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { parseCsv } from '../lib/csv.js';
 import { classifyByRules, readPostTypesConfig, POST_TYPES } from '../lib/classify.js';
-import { readFiltersConfig } from '../lib/filters.js';
+import { readFiltersConfig, runFilters } from '../lib/filters.js';
+import { getPool, closePool } from '../lib/db.js';
+import { loadPosts } from '../agents/post-filter.js';
 
-const file = process.argv[2] ?? 'labels/labels_200.csv';
+// --live: re-run the current filters (config/filters.json as it is now) on the sampled posts,
+// using the database for the duplicate window, instead of the decision stored in the file.
+const live = process.argv.includes('--live');
+const file = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'labels/labels_200.csv';
 const [header, ...rows] = parseCsv(readFileSync(file, 'utf8'));
 const col = (name: string) => header!.findIndex((h) => h.trim().startsWith(name));
 const iD = col('تصمیم فیلتر'), iR = col('دلیل فیلتر'), iL = col('برچسب من'), iLink = col('لینک');
@@ -17,6 +23,20 @@ const norm = (s: string) => {
   if (/^(رد|ر|reject|r|0)$/i.test(t)) return 'رد';
   return '';
 };
+
+if (live) {
+  const pool = getPool();
+  const ids = new Set(rows.map((r) => Number(r[0])).filter((n) => Number.isFinite(n)));
+  const all = await loadPosts(pool, 'true');
+  const decisions = runFilters(all, ids, readFiltersConfig());
+  await closePool();
+  for (const r of rows) {
+    const d = decisions.get(Number(r[0]));
+    if (!d) continue;
+    r[iD] = d.pass ? 'قبول' : 'رد';
+    r[iR] = d.pass ? '' : d.reason;
+  }
+}
 
 let labelled = 0, agree = 0, tp = 0, fp = 0, fn = 0, tn = 0;
 const perFilter: Record<string, { rejected: number; correct: number }> = {};
@@ -41,7 +61,7 @@ for (const r of rows) {
   }
 }
 const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)}٪` : '—');
-console.log(`## نتیجهٔ سنجش فیلترها (${file})\n`);
+console.log(`## نتیجهٔ سنجش فیلترها (${file}${live ? '، فیلترهای فعلی' : '، تصمیم ذخیره‌شده در فایل'})\n`);
 console.log(`- پست‌های برچسب‌خورده: ${labelled}`);
 console.log(`- تطابق کل فیلتر با برچسب دستی: ${pct(agree, labelled)} (هدف: ۸۵٪)`);
 console.log(`- رد درست: ${tp}، رد اشتباه: ${fp}، قبول اشتباه: ${fn}، قبول درست: ${tn}\n`);

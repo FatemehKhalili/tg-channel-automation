@@ -13,11 +13,15 @@ export interface FiltersConfig {
     contact_words: string[];
     price_units: string[];
     official_domains: string[];
+    /** phone numbers in a source channel's own fixed signature; not counted as ads (open question 3) */
+    signature_phones?: Record<string, string[]>;
   };
   off_topic: {
     min_chars: number;
     vertical_keywords: Record<Vertical, string[]>;
     out_of_scope?: { all: string[] } & Partial<Record<Vertical, string[]>>;
+    /** out of scope only when none of `unless` is in the text, e.g. kindergartens named in a school-closure list */
+    out_of_scope_soft?: { words: string[]; unless: string[] };
     grades?: Partial<Record<Vertical, number[]>>;
   };
   duplicate: { similarity: number; window_days: number };
@@ -58,7 +62,8 @@ export function adReason(post: Pick<FilterPost, 'text' | 'channel'>, cfg: Filter
     if (new RegExp(`\\d[\\d,٬.]*\\s*(?:هزار|میلیون)?\\s*(?:${units})`).test(ascii)) return 'ad:price';
   }
   if (has('phone')) {
-    const digitsJoined = ascii.replace(/(?<=\d)[\s-](?=\d)/g, '');
+    let digitsJoined = ascii.replace(/(?<=\d)[\s-](?=\d)/g, '');
+    for (const ph of cfg.signature_phones?.[post.channel] ?? []) digitsJoined = digitsJoined.split(ph).join(' ');
     if (/(?:\+98|0098|\b0)9\d{9}\b/.test(digitsJoined) || /\b0\d{2}\d{8}\b/.test(digitsJoined)) return 'ad:phone';
   }
   const contactWord = cfg.contact_words.some((w) => containsPhrase(mf, w));
@@ -108,6 +113,11 @@ export function offTopicReason(post: Pick<FilterPost, 'text' | 'hasText' | 'vert
   const scope = [...(cfg.out_of_scope?.all ?? []), ...(cfg.out_of_scope?.[post.vertical] ?? [])];
   const out = scope.find((w) => containsPhrase(mf, w));
   if (out) return `off_topic:out_of_scope:${out}`;
+  const soft = cfg.out_of_scope_soft;
+  if (soft && !soft.unless.some((w) => containsPhrase(mf, w))) {
+    const hit = soft.words.find((w) => containsPhrase(mf, w));
+    if (hit) return `off_topic:out_of_scope:${hit}`;
+  }
   const allowed = cfg.grades?.[post.vertical];
   if (allowed) {
     const g = gradesMentioned(post.text);

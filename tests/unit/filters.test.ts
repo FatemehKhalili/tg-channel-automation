@@ -79,9 +79,12 @@ describe('audience scope (out_of_scope words and grades)', () => {
   const cfg = readFiltersConfig();
   const ot = cfg.off_topic;
   const post = (text: string, vertical: 'konkoor' | 'nahaei' | 'tizhooshan') => ({ text, hasText: true, vertical });
-  it('rejects kindergarten news for every vertical', () => {
-    expect(offTopicReason(post('رئیس سازمان اعلام کرد شهریهٔ کودکستان‌ها در روزهای تعطیل کسر نمی‌شود و مدارس', 'tizhooshan'), ot))
+  it('rejects kindergarten-only news for every vertical', () => {
+    expect(offTopicReason(post('رئیس سازمان اعلام کرد شهریهٔ کودکستان‌ها در روزهای تعطیل کسر نمی‌شود و آزمون', 'tizhooshan'), ot))
       .toMatch(/^off_topic:out_of_scope:/);
+  });
+  it('keeps a school closure list that also names kindergartens', () => {
+    expect(offTopicReason(post('کلیه مدارس استان فردا غیرحضوری و پیش دبستانی ها تعطیل خواهند بود', 'konkoor'), ot)).toBeNull();
   });
   it('rejects university and masters news for konkoor', () => {
     expect(offTopicReason(post('نتایج مصاحبه رشتهٔ فوریت‌های پزشکی دانشگاه آزاد برای داوطلبان اعلام شد', 'konkoor'), ot)).toBe('off_topic:out_of_scope:مصاحبه');
@@ -97,5 +100,15 @@ describe('audience scope (out_of_scope words and grades)', () => {
   it('accepts school closures and study posts for nahaei', () => {
     expect(offTopicReason(post('مدارس اسلامشهر فردا غیرحضوری شد و امتحانات به هفتهٔ بعد رفت', 'nahaei'), ot)).toBeNull();
     expect(offTopicReason(post('بانک سوالات مفهومی شیمی دوازدهم تجربی همراه با پاسخنامه', 'nahaei'), ot)).toBeNull();
+  });
+});
+
+describe('source signature phones (open question 3)', () => {
+  const ad = readFiltersConfig().ad;
+  it('does not count the channel\'s own signature phone as an ad', () => {
+    expect(adReason({ text: 'نمونه سوال ریاضی پایه نهم همراه پاسخنامه 📞 09333840202', channel: 'tizline' }, ad)).toBeNull();
+  });
+  it('still counts another phone number', () => {
+    expect(adReason({ text: 'نمونه سوال ریاضی پایه نهم، برای خرید تماس 09121234567', channel: 'tizline' }, ad)).toBe('ad:phone');
   });
 });

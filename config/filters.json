@@ -4,7 +4,12 @@
       "تخفیف",
       "ظرفیت محدود",
       "همین امروز شروع کنید",
-      "ثبت‌نام دوره"
+      "ثبت‌نام دوره",
+      "کلاس جامع",
+      "برنامه کلاس های آنلاین",
+      "ویژه کلاس های",
+      "طرح درس",
+      "جلسه برنامه ریزی اولیا"
     ],
     "patterns": [
       "price",
@@ -42,7 +47,14 @@
       "sampad.gov.ir",
       "mohe.gov.ir",
       "msrt.ir"
-    ]
+    ],
+    "signature_phones": {
+      "tizline": [
+        "09333840202",
+        "02191302202",
+        "02144136975"
+      ]
+    }
   },
   "off_topic": {
     "min_chars": 25,
@@ -137,11 +149,6 @@
     "_doc_scope": "out_of_scope: words that put a post outside our audience (all verticals, or one). grades: the school grades each vertical's audience is in; a post that names grades and none of them is in range is off topic. Pending the client's answers in the questions tab.",
     "out_of_scope": {
       "all": [
-        "کودکستان",
-        "مهدکودک",
-        "مهد کودک",
-        "پیش‌دبستانی",
-        "پیش دبستانی",
         "کنکور ارشد",
         "کارشناسی ارشد",
         "ارشد",
@@ -188,6 +195,21 @@
         7,
         8,
         9
+      ]
+    },
+    "out_of_scope_soft": {
+      "words": [
+        "کودکستان",
+        "مهدکودک",
+        "مهد کودک",
+        "پیش‌دبستانی",
+        "پیش دبستانی"
+      ],
+      "unless": [
+        "مدارس",
+        "مقاطع",
+        "دانش‌آموزان",
+        "دانش آموزان"
       ]
     }
   },
