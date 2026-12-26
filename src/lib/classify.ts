@@ -29,6 +29,8 @@ export interface PostTypesConfig {
   meme_caption_max_chars?: number;
   greeting_words?: string[];
   howto_words?: string[];
+  speculation_words?: string[];
+  decision_words?: string[];
 }
 
 const PHONE_OR_URL = /(?:https?:\/\/|www\.)\S+|(?:\+98|0098|\b0)\d[\d\s-]{8,12}\d/gi;
@@ -80,11 +82,13 @@ export function classifyByRules(text: string | null, channel: string, cfg: PostT
   const guide = anyOf(hay, cfg.guide_words ?? []);
   const title = matchForm(text.trim().split('\n')[0] ?? '');
   if (guide && anyOf(title, cfg.howto_words ?? [])) return 'guide';
-  const official = anyOf(hay, cfg.official_orgs);
+  // a rumour, a guess or one person's opinion is not official news, unless a firm decision is also stated
+  const speculative = anyOf(hay, cfg.speculation_words ?? []) && !anyOf(hay, cfg.decision_words ?? []);
+  const official = !speculative && anyOf(hay, cfg.official_orgs);
   const announced = anyOf(hay, cfg.announce_words);
   if (official && (date || announced)) return 'official_news';
-  if (anyOf(hay, cfg.closure_subjects ?? []) && anyOf(hay, cfg.closure_words ?? [])) return 'official_news';
-  if (announced && anyOf(hay, cfg.exam_doc_words ?? [])) return 'official_news';
+  if (!speculative && anyOf(hay, cfg.closure_subjects ?? []) && anyOf(hay, cfg.closure_words ?? [])) return 'official_news';
+  if (!speculative && announced && anyOf(hay, cfg.exam_doc_words ?? [])) return 'official_news';
   if (date && anyOf(hay, cfg.deadline_words)) return 'deadline';
 
   if (anyOf(hay, cfg.social_words)) return 'social';

@@ -1,5 +1,5 @@
 {
-  "_doc": "Rule signals for the post types of section 9. Matched after the section 5 normalization, whole words only. Order of checks: ad; social (meme caption ending in ':'); deadline (an action such as registration with an end date 'تا 10 آذر', or strong deadline word + date); official_news (official body + date or announcement, a school/university closure, or an exam document announced); social (short meme-like text); guide (a system/site word plus a how-to word: a practical guide for students); study_content (one strong study word, or two weak ones); motivation; otherwise other.",
+  "_doc": "Rule signals for the post types of section 9. Matched after the section 5 normalization, whole words only. Order of checks: ad; social (meme caption ending in ':'); deadline (an action such as registration with an end date 'تا 10 آذر', or strong deadline word + date); official_news (official body + date or announcement, a school/university closure, or an exam document announced); social (short meme-like text); guide (a system/site word plus a how-to word: a practical guide for students); study_content (one strong study word, or two weak ones); motivation; otherwise other. Speculation, rumour or a personal opinion (speculation_words) is never official_news unless a firm decision word (decision_words) is also there.",
   "official_orgs": [
     "سازمان سنجش",
     "سنجش",
@@ -257,5 +257,37 @@
     "علت",
     "استعلام",
     "نکات مهم"
+  ],
+  "speculation_words": [
+    "احتمال",
+    "احتمالا",
+    "احتمالاً",
+    "غیر رسمی",
+    "غیررسمی",
+    "گفته میشه",
+    "گفته می‌شود",
+    "میگن",
+    "شایعه",
+    "تایید نشده",
+    "تأیید نشده",
+    "هنوز تایید نشده",
+    "مخالفم",
+    "موافقم",
+    "خطاب به",
+    "پیش بینی",
+    "پیش‌بینی"
+  ],
+  "decision_words": [
+    "تعطیل شد",
+    "غیرحضوری شد",
+    "غیر حضوری شد",
+    "حضوری شد",
+    "ابلاغ",
+    "ابلاغ کرد",
+    "مصوبه",
+    "رسما",
+    "رسماً",
+    "منتشر شد",
+    "اعلام شد"
   ]
 }
