@@ -2,7 +2,7 @@
 import type { JsonSchema } from './llm.js';
 
 export const CONTENT_TYPES = ['official_news', 'deadline', 'study_content', 'motivation'] as const;
-export const MODEL_TYPES = ['official_news', 'deadline', 'study_content', 'motivation', 'ad', 'social'] as const;
+export const MODEL_TYPES = ['official_news', 'deadline', 'study_content', 'motivation', 'ad', 'social', 'other'] as const;
 
 export const classifierSchema: JsonSchema = {
   type: 'object',
