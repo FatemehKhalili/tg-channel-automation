@@ -1,5 +1,5 @@
 {
-  "_doc": "Rule signals for the post types of section 9. Matched after the section 5 normalization, whole words only. Order of checks: ad; deadline (strong deadline word + date); official_news (official body + date or announcement, a school/university closure, or an exam document announced); social (short meme-like text); study_content (one strong study word, or two weak ones, and not a how-to about a system or site); motivation; otherwise other.",
+  "_doc": "Rule signals for the post types of section 9. Matched after the section 5 normalization, whole words only. Order of checks: ad; social (meme caption ending in ':'); deadline (an action such as registration with an end date 'تا 10 آذر', or strong deadline word + date); official_news (official body + date or announcement, a school/university closure, or an exam document announced); social (short meme-like text); study_content (one strong study word, or two weak ones, and not a how-to about a system or site); motivation; otherwise other.",
   "official_orgs": [
     "سازمان سنجش",
     "سنجش",
@@ -99,8 +99,6 @@
     "نظرتون",
     "نظر شما",
     "کامنت",
-    "صبح بخیر",
-    "شب بخیر",
     "تسلیت"
   ],
   "study_words": [
@@ -197,7 +195,9 @@
     "🤣",
     "روز جهانی",
     "مبارک",
-    "تقدیم به"
+    "تقدیم به",
+    "صبح بخیر",
+    "شب بخیر"
   ],
   "strong_study_words": [
     "تست",
@@ -227,5 +227,21 @@
     "سامانه شاد",
     "ورود به",
     "معافیت"
+  ],
+  "deadline_actions": [
+    "ثبت نام",
+    "ثبت‌نام",
+    "نام نویسی",
+    "نام‌نویسی",
+    "انتخاب رشته",
+    "ثبت درخواست",
+    "ثبت اعتراض",
+    "پیش ثبت نام",
+    "انتخاب محل"
+  ],
+  "meme_caption_max_chars": 80,
+  "greeting_words": [
+    "صبح بخیر",
+    "شب بخیر"
   ]
 }

@@ -25,6 +25,9 @@ export interface PostTypesConfig {
   social_markers?: string[];
   strong_study_words?: string[];
   guide_words?: string[];
+  deadline_actions?: string[];
+  meme_caption_max_chars?: number;
+  greeting_words?: string[];
 }
 
 const PHONE_OR_URL = /(?:https?:\/\/|www\.)\S+|(?:\+98|0098|\b0)\d[\d\s-]{8,12}\d/gi;
@@ -48,6 +51,14 @@ export function hasDate(text: string, cfg: PostTypesConfig): boolean {
   return anyOf(hay, cfg.weekdays) || / 14\d\d /.test(hay);
 }
 
+/** An end date: "تا 10 آذر", "تا تاریخ 23 آذر", "لغایت 24 آذرماه", "تا پایان اردیبهشت". */
+export function hasEndDate(text: string, cfg: PostTypesConfig): boolean {
+  const hay = matchForm(text);
+  const months = cfg.months.map((m) => matchForm(m).trim()).join('|');
+  return new RegExp(` (?:تا|لغایت)(?: تاریخ)?(?: روز)?(?: \\S+)? \\d{1,2} (?:${months})`).test(hay)
+    || new RegExp(` تا پایان (?:${months})`).test(hay);
+}
+
 export function classifyByRules(text: string | null, channel: string, cfg: PostTypesConfig, adCfg: FiltersConfig['ad']): PostType {
   if (!text || !text.trim()) return 'other';
   if (adReason({ text, channel }, adCfg)) return 'ad';
@@ -57,6 +68,11 @@ export function classifyByRules(text: string | null, channel: string, cfg: PostT
   const body = toAsciiDigits(text).replace(PHONE_OR_URL, ' ').replace(HANDLE, ' ');
   const bodyLen = matchForm(body).trim().length;
 
+  // a meme: a short caption that ends in ':' and points at the picture
+  const caption = body.replace(/[\s\u200c\p{Extended_Pictographic}\uFE0F]+$/u, '');
+  if (cfg.meme_caption_max_chars && caption.endsWith(':') && bodyLen <= cfg.meme_caption_max_chars) return 'social';
+
+  if (anyOf(hay, cfg.deadline_actions ?? []) && hasEndDate(text, cfg)) return 'deadline';
   if (date && anyOf(hay, cfg.deadline_strong ?? [])) return 'deadline';
   const official = anyOf(hay, cfg.official_orgs);
   const announced = anyOf(hay, cfg.announce_words);
@@ -66,14 +82,17 @@ export function classifyByRules(text: string | null, channel: string, cfg: PostT
   if (date && anyOf(hay, cfg.deadline_words)) return 'deadline';
 
   if (anyOf(hay, cfg.social_words)) return 'social';
-  if (!date && bodyLen <= (cfg.social_max_chars ?? 0) && anyOf(hay, cfg.social_markers ?? [])) return 'social';
+  const hasNumber = /[0-9]/.test(body);
+  // "#صبح_بخیر" over a motivational line is motivation, not chatter
+  const motivational = !hasNumber && anyOf(hay, cfg.motivation_words);
+  if (!date && bodyLen <= (cfg.social_max_chars ?? 0) && anyOf(hay, cfg.social_markers ?? [])
+    && !(motivational && anyOf(hay, cfg.greeting_words ?? []))) return 'social';
 
   const guide = anyOf(hay, cfg.guide_words ?? []);
   const strong = cfg.strong_study_words ? countOf(hay, cfg.strong_study_words) : 0;
   const weak = countOf(hay, cfg.study_words);
   if (cfg.strong_study_words ? strong >= 1 || (!guide && weak >= 2) : weak >= 1) return 'study_content';
 
-  const hasNumber = /[0-9]/.test(body);
-  if (!hasNumber && anyOf(hay, cfg.motivation_words)) return 'motivation';
+  if (motivational) return 'motivation';
   return 'other';
 }
