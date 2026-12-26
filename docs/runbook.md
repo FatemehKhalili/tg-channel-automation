@@ -70,7 +70,7 @@ update tg_sources set active = false where channel in
 - کد: `~/tg-channel-automation` (git clone با کلید deploy فقط‌خواندنی)
 - Node.js: `bash deploy/server/install-node.sh` آن را در `~/node` نصب می‌کند و به PATH در `~/.bashrc` اضافه می‌کند
 - زمان‌بندی: crontab خود کاربر، هر ساعت `deploy/server/run-reader.sh` را صدا می‌زند و اسکریپت فقط در ساعت‌های ۰۲، ۰۸، ۱۴ و ۲۰ تهران خواننده را اجرا می‌کند:
-  `(crontab -l 2>/dev/null; echo '0 * * * * $HOME/tg-channel-automation/deploy/server/run-reader.sh') | crontab -`
+  `(crontab -l 2>/dev/null; echo '0 * * * * bash $HOME/tg-channel-automation/deploy/server/run-reader.sh') | crontab -`
 - لاگ: `logs/cron-channel-reader.log`
 - اجرای فوری: `deploy/server/run-reader.sh --now`
 
