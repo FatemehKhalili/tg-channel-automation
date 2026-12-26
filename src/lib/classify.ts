@@ -5,7 +5,7 @@ import { adReason, type FiltersConfig } from './filters.js';
 import { containsPhrase, matchForm } from './normalize.js';
 import { toAsciiDigits } from './views.js';
 
-export const POST_TYPES = ['official_news', 'deadline', 'study_content', 'motivation', 'ad', 'social', 'other'] as const;
+export const POST_TYPES = ['official_news', 'deadline', 'study_content', 'motivation', 'ad', 'social', 'guide', 'other'] as const;
 export type PostType = (typeof POST_TYPES)[number];
 
 export interface PostTypesConfig {
@@ -28,6 +28,7 @@ export interface PostTypesConfig {
   deadline_actions?: string[];
   meme_caption_max_chars?: number;
   greeting_words?: string[];
+  howto_words?: string[];
 }
 
 const PHONE_OR_URL = /(?:https?:\/\/|www\.)\S+|(?:\+98|0098|\b0)\d[\d\s-]{8,12}\d/gi;
@@ -74,6 +75,11 @@ export function classifyByRules(text: string | null, channel: string, cfg: PostT
 
   if (anyOf(hay, cfg.deadline_actions ?? []) && hasEndDate(text, cfg)) return 'deadline';
   if (date && anyOf(hay, cfg.deadline_strong ?? [])) return 'deadline';
+  // a practical guide for students (log in to a system, get a document, admin steps; type added 2026-12-26):
+  // a how-to word in the title line and a system/site word anywhere. Checked before official news, since guides name the ministry.
+  const guide = anyOf(hay, cfg.guide_words ?? []);
+  const title = matchForm(text.trim().split('\n')[0] ?? '');
+  if (guide && anyOf(title, cfg.howto_words ?? [])) return 'guide';
   const official = anyOf(hay, cfg.official_orgs);
   const announced = anyOf(hay, cfg.announce_words);
   if (official && (date || announced)) return 'official_news';
@@ -88,7 +94,6 @@ export function classifyByRules(text: string | null, channel: string, cfg: PostT
   if (!date && bodyLen <= (cfg.social_max_chars ?? 0) && anyOf(hay, cfg.social_markers ?? [])
     && !(motivational && anyOf(hay, cfg.greeting_words ?? []))) return 'social';
 
-  const guide = anyOf(hay, cfg.guide_words ?? []);
   const strong = cfg.strong_study_words ? countOf(hay, cfg.strong_study_words) : 0;
   const weak = countOf(hay, cfg.study_words);
   if (cfg.strong_study_words ? strong >= 1 || (!guide && weak >= 2) : weak >= 1) return 'study_content';

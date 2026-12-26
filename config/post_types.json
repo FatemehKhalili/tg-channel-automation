@@ -1,5 +1,5 @@
 {
-  "_doc": "Rule signals for the post types of section 9. Matched after the section 5 normalization, whole words only. Order of checks: ad; social (meme caption ending in ':'); deadline (an action such as registration with an end date 'تا 10 آذر', or strong deadline word + date); official_news (official body + date or announcement, a school/university closure, or an exam document announced); social (short meme-like text); study_content (one strong study word, or two weak ones, and not a how-to about a system or site); motivation; otherwise other.",
+  "_doc": "Rule signals for the post types of section 9. Matched after the section 5 normalization, whole words only. Order of checks: ad; social (meme caption ending in ':'); deadline (an action such as registration with an end date 'تا 10 آذر', or strong deadline word + date); official_news (official body + date or announcement, a school/university closure, or an exam document announced); social (short meme-like text); guide (a system/site word plus a how-to word: a practical guide for students); study_content (one strong study word, or two weak ones); motivation; otherwise other.",
   "official_orgs": [
     "سازمان سنجش",
     "سنجش",
@@ -243,5 +243,19 @@
   "greeting_words": [
     "صبح بخیر",
     "شب بخیر"
+  ],
+  "howto_words": [
+    "چگونه",
+    "راهنمای",
+    "راهنما",
+    "نحوه",
+    "مراحل",
+    "از کجا",
+    "چه می شود",
+    "چه می‌شود",
+    "چیست",
+    "علت",
+    "استعلام",
+    "نکات مهم"
   ]
 }

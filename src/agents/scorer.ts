@@ -14,7 +14,7 @@ import {
 import { jaccard, shingles } from '../lib/similarity.js';
 
 export const NEWS_TYPES: PostType[] = ['official_news', 'deadline'];
-export const CONTENT_TYPES: PostType[] = ['study_content', 'motivation'];
+export const CONTENT_TYPES: PostType[] = ['study_content', 'motivation', 'guide'];
 
 interface Row {
   id: number; permalink: string; channel: string; vertical: Vertical; text: string | null;
