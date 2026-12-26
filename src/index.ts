@@ -37,7 +37,7 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
     await runPostFilter({ pool: getPool(), dryRun: args.dryRun, log: createLogger('post-filter'), recheck: args.recheck });
   },
   'scorer': async (args) => {
-    const res = await runScorer({ pool: getPool(), dryRun: args.dryRun, log: createLogger('scorer') });
+    const res = await runScorer({ pool: getPool(), dryRun: args.dryRun, log: createLogger('scorer'), select: !args.noSelect });
     for (const [v, list] of Object.entries(res.selected)) {
       for (const s of list) console.log(`${v}\t${s.s}\t${s.postType}\t${s.permalink}`);
     }
@@ -72,7 +72,7 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
   },
 };
 
-interface Args { agent: string; dryRun: boolean; channel?: string; limit?: number; now: boolean; once: boolean; recheck: boolean; sinceDays?: number }
+interface Args { agent: string; dryRun: boolean; channel?: string; limit?: number; now: boolean; once: boolean; recheck: boolean; sinceDays?: number; noSelect: boolean }
 
 function parseArgs(argv: string[]): Args {
   const cmd = argv.find((a) => a.startsWith('agent:'));
@@ -83,7 +83,7 @@ function parseArgs(argv: string[]): Args {
   return {
     agent: cmd.slice('agent:'.length), dryRun: argv.includes('--dry-run'), channel,
     limit: limit ? Number(limit) : undefined, now: argv.includes('--now'), once: argv.includes('--once'), recheck: argv.includes('--recheck'),
-    sinceDays: sinceDays ? Number(sinceDays) : undefined,
+    sinceDays: sinceDays ? Number(sinceDays) : undefined, noSelect: argv.includes('--no-select'),
   };
 }
 

@@ -7,8 +7,9 @@ import { classifierSchema } from '../lib/schemas.js';
 
 const BATCH = 50;
 
-export async function runPostClassifier(deps: { pool: pg.Pool; llm: LlmClient; dryRun: boolean; log: Logger }): Promise<{ classified: number; failed: number }> {
+export async function runPostClassifier(deps: { pool: pg.Pool; llm: LlmClient; dryRun: boolean; log: Logger; retryMs?: number }): Promise<{ classified: number; failed: number }> {
   const { pool, llm, dryRun, log } = deps;
+  const retryMs = deps.retryMs ?? 60_000;
   const prompt = readPrompt('classifier');
   const { rows } = await pool.query(
     `select id, text_raw from tg_source_posts where post_type = 'other' and reject_reason is distinct from 'type:other:model' and status in ('new','scored') and has_text order by posted_at desc limit 500`);
@@ -17,9 +18,19 @@ export async function runPostClassifier(deps: { pool: pg.Pool; llm: LlmClient; d
   for (let i = 0; i < rows.length; i += BATCH) {
     const batch = rows.slice(i, i + BATCH).map((r) => ({ id: Number(r.id), text: r.text_raw as string }));
     try {
-      const out = await llm.callJson<{ items: { id: number; post_type: string; confidence: number }[] }>({
-        task: 'classifier', system: prompt.text, user: JSON.stringify(batch), schema: classifierSchema, mode: 'precise',
-      });
+      const req = { task: 'classifier', system: prompt.text, user: JSON.stringify(batch), schema: classifierSchema, mode: 'precise' as const };
+      let out: { items: { id: number; post_type: string; confidence: number }[] } | undefined;
+      // a busy model (503) or the free per-minute limit (429) usually passes in a minute; the daily limit does not
+      for (let attempt = 1; !out; attempt++) {
+        try {
+          out = await llm.callJson<{ items: { id: number; post_type: string; confidence: number }[] }>(req);
+        } catch (err) {
+          const busy = err instanceof Error && /\b(429|503)\b/.test(err.message);
+          if (!busy || attempt >= 3) throw err;
+          log.warn(`model busy (attempt ${attempt}), waiting ${retryMs / 1000}s`);
+          await new Promise((r) => setTimeout(r, retryMs));
+        }
+      }
       const ids = new Set(batch.map((b) => b.id));
       for (const item of out.items) {
         if (!ids.has(item.id)) continue;

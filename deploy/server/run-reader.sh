@@ -9,5 +9,7 @@ if [ "${1:-}" != "--now" ]; then
   case "$(TZ=Asia/Tehran date +%H)" in 02|08|14|20) ;; *) exit 0 ;; esac
 fi
 mkdir -p logs
+exec 9>logs/.pipeline.lock
+flock -w 900 9
 echo "=== $(date -u +%FT%TZ) cron run" >> logs/cron-channel-reader.log
 exec npm run --silent agent:reader >> logs/cron-channel-reader.log 2>&1

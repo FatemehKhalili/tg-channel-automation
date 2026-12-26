@@ -18,6 +18,7 @@
     "label:sample": "tsx src/tools/label-sample.ts",
     "label:score": "tsx src/tools/label-score.ts",
     "agent:scorer": "tsx src/index.ts agent:scorer",
+    "agent:classifier": "tsx src/index.ts agent:post-classifier",
     "agent:writer-pipeline": "tsx src/index.ts agent:pipeline",
     "agent:review-bot": "tsx src/index.ts agent:review-bot",
     "agent:publisher": "tsx src/index.ts agent:publisher",

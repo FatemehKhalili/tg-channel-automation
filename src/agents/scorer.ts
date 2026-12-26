@@ -24,6 +24,8 @@ interface Row {
 
 export interface ScorerDeps {
   pool: pg.Pool; dryRun: boolean; log: Logger; now?: Date;
+  /** false: score only, no selection (the runs after each read; the day's selection runs once). Default true. */
+  select?: boolean;
   cfg?: ScoringConfig; typesCfg?: PostTypesConfig; filtersCfg?: FiltersConfig;
   charters?: Record<Vertical, Charter>; synonyms?: Synonyms;
 }
@@ -74,7 +76,9 @@ export async function runScorer(deps: ScorerDeps): Promise<ScorerResult> {
 
   const scoredRows: Row[] = [];
   for (const p of fresh) {
-    const type = classifyByRules(p.text, p.channel, typesCfg, adCfg);
+    const ruleType = classifyByRules(p.text, p.channel, typesCfg, adCfg);
+    // the rules leave a post as "other" for the model; keep the type the model already gave it
+    const type: PostType = ruleType === 'other' && p.postType && p.postType !== 'other' ? p.postType : ruleType;
     if (type === 'ad') {
       result.rejectedAds++;
       if (!dryRun) await pool.query(`update tg_source_posts set status='rejected', reject_reason='type:ad', post_type='ad' where id=$1 and status='new'`, [p.id]);
@@ -96,6 +100,11 @@ export async function runScorer(deps: ScorerDeps): Promise<ScorerResult> {
     if (!dryRun) {
       await pool.query(`update tg_source_posts set status='scored', post_type=$2, e_score=$3, r_score=$4 where id=$1 and status='new'`, [p.id, type, e, r]);
     }
+  }
+
+  if (deps.select === false) {
+    log.info(`end: scored=${result.scored} waiting=${result.waiting} rejected_ads=${result.rejectedAds} (no selection)`);
+    return result;
   }
 
   // 2. selection: rank each vertical, take the top N. No numeric threshold (section 9).

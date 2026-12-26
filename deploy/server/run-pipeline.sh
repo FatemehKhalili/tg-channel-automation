@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Filtering, classification and scoring on the server (no sudo, user crontab).
+# cron calls this every hour at minute 15 UTC, which is minute 45 in Tehran:
+#   02:45, 08:45, 14:45, 20:45 Tehran  -> post-filter, then scorer without selection (15 minutes after each read)
+#   07:45 Tehran                       -> post-classifier (model, once a day), then scorer with the day's selection
+# Writing, review and publishing are not run here.
+# bash run-pipeline.sh --now-filter | --now-daily runs one part at once, whatever the hour.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export PATH="$HOME/node/bin:$PATH"
+mkdir -p logs
+LOG=logs/cron-pipeline.log
+
+case "${1:-}" in
+  --now-filter) part=filter ;;
+  --now-daily) part=daily ;;
+  *)
+    case "$(TZ=Asia/Tehran date +%H)" in
+      02|08|14|20) part=filter ;;
+      07) part=daily ;;
+      *) exit 0 ;;
+    esac ;;
+esac
+
+# one run at a time, and never during a reader run
+exec 9>logs/.pipeline.lock
+flock -w 900 9
+
+echo "=== $(date -u +%FT%TZ) $part" >> "$LOG"
+if [ "$part" = filter ]; then
+  npm run --silent agent:filter >> "$LOG" 2>&1
+  npm run --silent agent:scorer -- --no-select >> "$LOG" 2>&1
+else
+  # if the model fails (free limit reached, network), the scorer still runs on the rule types
+  npm run --silent agent:classifier >> "$LOG" 2>&1 || echo "post-classifier failed, scoring with rule types" >> "$LOG"
+  npm run --silent agent:scorer >> "$LOG" 2>&1
+fi
