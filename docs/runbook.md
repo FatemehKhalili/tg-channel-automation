@@ -62,3 +62,16 @@ update tg_sources set active = false where channel in
 - وضعیت: `launchctl print gui/$(id -u)/com.tg-automation.channel-reader`
 - لاگ: `logs/launchd-channel-reader.out.log` و `logs/channel-reader.log`
 - برداشتن: `launchctl bootout gui/$(id -u)/com.tg-automation.channel-reader`
+
+## سرور بدون sudo (از ۲۶ دسامبر ۲۰۲۶)
+
+وقتی دسترسی sudo نیست، همه‌چیز در پوشهٔ خانهٔ کاربر نصب می‌شود:
+
+- کد: `~/tg-channel-automation` (git clone با کلید deploy فقط‌خواندنی)
+- Node.js: `bash deploy/server/install-node.sh` آن را در `~/node` نصب می‌کند و به PATH در `~/.bashrc` اضافه می‌کند
+- زمان‌بندی: crontab خود کاربر، هر ساعت `deploy/server/run-reader.sh` را صدا می‌زند و اسکریپت فقط در ساعت‌های ۰۲، ۰۸، ۱۴ و ۲۰ تهران خواننده را اجرا می‌کند:
+  `(crontab -l 2>/dev/null; echo '0 * * * * $HOME/tg-channel-automation/deploy/server/run-reader.sh') | crontab -`
+- لاگ: `logs/cron-channel-reader.log`
+- اجرای فوری: `deploy/server/run-reader.sh --now`
+
+زمان‌بندی لپ‌تاپ (launchd) و سرور نباید هم‌زمان روشن باشند.
