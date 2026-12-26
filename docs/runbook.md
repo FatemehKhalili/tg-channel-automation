@@ -67,7 +67,7 @@ update tg_sources set active = false where channel in
 
 وقتی دسترسی sudo نیست، همه‌چیز در پوشهٔ خانهٔ کاربر نصب می‌شود:
 
-- کد: `~/tg-channel-automation` (git clone با کلید deploy فقط‌خواندنی)
+- کد: `~/tg-channel-automation` (روی سرور فعلی git نیست؛ ZIP شاخه از GitHub دانلود و باز شد)
 - Node.js: `bash deploy/server/install-node.sh` آن را در `~/node` نصب می‌کند و به PATH در `~/.bashrc` اضافه می‌کند
 - زمان‌بندی: crontab خود کاربر، هر ساعت `deploy/server/run-reader.sh` را صدا می‌زند و اسکریپت فقط در ساعت‌های ۰۲، ۰۸، ۱۴ و ۲۰ تهران خواننده را اجرا می‌کند:
   `(crontab -l 2>/dev/null; echo '0 * * * * bash $HOME/tg-channel-automation/deploy/server/run-reader.sh') | crontab -`
@@ -75,3 +75,6 @@ update tg_sources set active = false where channel in
 - اجرای فوری: `deploy/server/run-reader.sh --now`
 
 زمان‌بندی لپ‌تاپ (launchd) و سرور نباید هم‌زمان روشن باشند.
+
+سرور فعلی: Ubuntu 24.04، کاربر khalili، از طریق WireGuard؛ ساعت سیستم UTC است، پس کرون دقیقهٔ ۰ ساعت UTC یعنی ساعت‌های ۲:۳۰، ۸:۳۰، ۱۴:۳۰ و ۲۰:۳۰ تهران اجرا می‌شود. هشدار `kill EACCES` در `npm test` روی این سرور از vitest است و به ربات ربطی ندارد. از ۲۶ دسامبر زمان‌بندی لپ‌تاپ خاموش است (`launchctl bootout`)؛ برای روشن کردن دوباره:
+`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.tg-automation.channel-reader.plist`
