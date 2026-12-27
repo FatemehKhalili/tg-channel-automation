@@ -26,7 +26,10 @@ export function buildWriterPrompt(template: string, charter: Charter, examples: 
     .replace(/ورودی: \{[^}]*\}\s*$/, 'ورودی در پیام کاربر آمده است.');
 }
 
-async function examplesFor(pool: pg.Pool, slug: string, postType: string): Promise<string[]> {
+/** The writer's own database role (migration 011): tg_facts and tg_drafts only, no tg_source_posts. */
+export const WRITER_ROLE = 'tg_writer';
+
+async function examplesFor(pool: pg.Pool | pg.PoolClient, slug: string, postType: string): Promise<string[]> {
   const { rows } = await pool.query(
     `select coalesce(human_edit, rendered) as text from tg_drafts
       where channel_slug=$1 and post_type=$2 and status in ('approved','published')
@@ -40,15 +43,17 @@ export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dr
   const verifierPrompt = readPrompt('verifier');
   const official: OfficialSources = readOfficialSources();
   const whitelist = readWhitelist();
-  // Facts and metadata only: no text_raw in this query.
-  const { rows } = await pool.query(
-    `select f.id as fact_id, f.facts, f.source_url, p.post_type, p.permalink, p.channel, s.vertical
-       from tg_facts f join tg_source_posts p on p.id = f.source_post_id join tg_sources s on s.channel = p.channel
-       left join tg_drafts d on d.fact_id = f.id
-      where d.id is null and jsonb_array_length(f.facts) > 0
+  // The writer's queries run as WRITER_ROLE, which cannot read tg_source_posts at all.
+  const counts = { pending: 0, blocked: 0, failed: 0 };
+  const db = await pool.connect();
+  await db.query(`set role ${WRITER_ROLE}`);
+  try {
+  const { rows } = await db.query(
+    `select f.id as fact_id, f.facts, f.source_url, f.post_type, f.source_permalink as permalink, f.source_channel as channel, f.vertical
+       from tg_facts f left join tg_drafts d on d.fact_id = f.id
+      where d.id is null and jsonb_array_length(f.facts) > 0 and f.source_permalink is not null
       order by f.created_at limit $1`, [deps.limit ?? 30]);
   log.info(`start${dryRun ? ' (dry-run)' : ''}: ${rows.length} fact sets without a draft`);
-  const counts = { pending: 0, blocked: 0, failed: 0 };
 
   for (const r of rows) {
     const job: WriterJob = {
@@ -57,7 +62,7 @@ export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dr
     };
     try {
       const charter = readCharter(job.channelSlug);
-      const system = buildWriterPrompt(prompt.text, charter, await examplesFor(pool, charter.slug, job.postType));
+      const system = buildWriterPrompt(prompt.text, charter, await examplesFor(db, charter.slug, job.postType));
       const type = (CONTENT_TYPES as readonly string[]).includes(job.postType) ? job.postType : 'official_news';
       const baseInput = { post_type: type, facts: job.facts, source_url: job.sourceUrl };
       const src = sourceRef(job.sourceUrl, job.permalink, job.sourceChannel, official);
@@ -109,7 +114,7 @@ export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dr
       if (!draft) throw new Error('no draft after retries');
       counts[status]++;
       if (dryRun) { log.info(`fact #${job.factId} [${status}] ${charter.slug}\n${draft.html}`); continue; }
-      await pool.query(
+      await db.query(
         `insert into tg_drafts (fact_id, channel_slug, post_type, fields, rendered, confidence, prompt_version, status)
          values ($1,$2,$3,$4::jsonb,$5,$6,$7,$8)`,
         [job.factId, charter.slug, draft.out.post_type, JSON.stringify(draft.out), draft.html,
@@ -118,6 +123,10 @@ export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dr
       counts.failed++;
       log.error(`fact #${job.factId}: writer failed`, err);
     }
+  }
+  } finally {
+    await db.query('reset role').catch(() => {});
+    db.release();
   }
   log.info(`end: pending=${counts.pending} blocked=${counts.blocked} failed=${counts.failed}`);
   return counts;

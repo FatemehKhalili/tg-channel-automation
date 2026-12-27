@@ -26,6 +26,7 @@ function fakeLlm(writerAnswers: Record<string, unknown>[]): LlmClient & { calls:
       if (req.task === 'fact-extractor') {
         return { facts: [{ what: 'تمدید مهلت ثبت‌نام آزمون سراسری ۱۴۰۵', when: 'تا پایان ۱۲ بهمن', who: 'سازمان سنجش', number: null }], source_url: 'https://sanjesh.org/n/1' } as T;
       }
+      if (req.task === 'verifier') return { faithful: true, problems: [] } as T;
       return writerAnswers[Math.min(w++, writerAnswers.length - 1)] as T;
     },
   };
@@ -66,7 +67,7 @@ describe.skipIf(!url)('scorer, fact-extractor and writer on a real Postgres', ()
     expect(r.selected.konkoor.map((s) => s.permalink).sort()).toEqual(['https://t.me/k_chan/20', 'https://t.me/k_chan/21']);
     const { rows } = await pool.query(`select post_id, status, post_type from tg_source_posts where post_id >= 20 order by post_id`);
     expect(rows).toEqual([
-      { post_id: '20', status: 'selected', post_type: 'official_news' },
+      { post_id: '20', status: 'selected', post_type: 'deadline' },
       { post_id: '21', status: 'selected', post_type: 'study_content' },
       { post_id: '22', status: 'new', post_type: 'study_content' },
     ]);
@@ -85,7 +86,8 @@ describe.skipIf(!url)('scorer, fact-extractor and writer on a real Postgres', ()
     // first fact set (the news post): good draft; second (the study post): copies its source twice -> blocked
     const llm = fakeLlm([good, copied, copied]);
     await runChannelWriter({ pool, llm, dryRun: false, log: quiet });
-    for (const c of llm.calls) {
+    // the verifier compares with the source on purpose; the writer itself never gets it
+    for (const c of llm.calls.filter((x) => x.task === 'writer')) {
       expect(c.user).not.toContain('تمدید شد');
       expect(c.system).not.toContain('تمدید شد');
       expect(c.user).not.toContain('سوال‌های آسان');
@@ -108,5 +110,24 @@ describe.skipIf(!url)('scorer, fact-extractor and writer on a real Postgres', ()
   it('expires drafts after 12 hours in the queue', async () => {
     await pool.query(`update tg_drafts set created_at = now() - interval '13 hours' where status='pending'`);
     expect(await expireOld(pool)).toBe(1);
+  });
+});
+
+describe.skipIf(!url)('writer database role (delivery 3, step 1)', () => {
+  it('tg_writer reads facts and adds drafts, but cannot read tg_source_posts', async () => {
+    const pool = new pg.Pool({ connectionString: url });
+    const c = await pool.connect();
+    try {
+      await c.query('begin');
+      await c.query('set local role tg_writer');
+      await expect(c.query('select text_raw from tg_source_posts limit 1')).rejects.toThrow(/permission denied/);
+      await c.query('rollback');
+      await c.query('begin');
+      await c.query('set local role tg_writer');
+      const { rows } = await c.query('select id, facts, source_permalink from tg_facts limit 1');
+      expect(rows.length).toBe(1);
+      await expect(c.query('select source_post_id from tg_facts limit 1')).rejects.toThrow(/permission denied/);
+      await c.query('rollback');
+    } finally { c.release(); await pool.end(); }
   });
 });

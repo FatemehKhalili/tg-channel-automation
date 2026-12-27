@@ -11,7 +11,7 @@ export async function runFactExtractor(deps: { pool: pg.Pool; llm: LlmClient; dr
   const { pool, llm, dryRun, log } = deps;
   const prompt = readPrompt('fact-extractor');
   const { rows } = await pool.query(
-    `select p.id, p.permalink, p.text_raw, p.post_type from tg_source_posts p
+    `select p.id, p.permalink, p.text_raw, p.post_type, p.channel, s.vertical from tg_source_posts p join tg_sources s on s.channel = p.channel
        left join tg_facts f on f.source_post_id = p.id
       where p.status = 'selected' and f.id is null
       order by p.posted_at desc limit $1`, [deps.limit ?? 30]);
@@ -31,8 +31,9 @@ export async function runFactExtractor(deps: { pool: pg.Pool; llm: LlmClient; dr
       else withFacts++;
       if (dryRun) { log.info(`#${r.id} ${JSON.stringify(out)}`); continue; }
       await pool.query(
-        `insert into tg_facts (source_post_id, facts, source_url) values ($1, $2::jsonb, $3) on conflict (source_post_id) do nothing`,
-        [r.id, JSON.stringify(facts), out.source_url]);
+        `insert into tg_facts (source_post_id, facts, source_url, source_permalink, source_channel, vertical, post_type)
+         values ($1, $2::jsonb, $3, $4, $5, $6, $7) on conflict (source_post_id) do nothing`,
+        [r.id, JSON.stringify(facts), out.source_url, r.permalink, r.channel, r.vertical, r.post_type]);
       await pool.query(`update tg_source_posts set status='used' where id=$1 and status='selected'`, [r.id]);
     } catch (err) {
       failed++;

@@ -6,7 +6,7 @@ import { VERTICALS, type Vertical } from '../lib/config.js';
 import { classifyByRules, readPostTypesConfig, type PostType, type PostTypesConfig } from '../lib/classify.js';
 import { readFiltersConfig, type FiltersConfig } from '../lib/filters.js';
 import type { Logger } from '../lib/log.js';
-import { normalize } from '../lib/normalize.js';
+import { containsPhrase, matchForm, normalize } from '../lib/normalize.js';
 import {
   engagementScore, finalScore, readCharter, readScoringConfig, readSynonyms, relevanceScore,
   type Charter, type ScoringConfig, type Synonyms,
@@ -118,6 +118,10 @@ export async function runScorer(deps: ScorerDeps): Promise<ScorerResult> {
 
   const confirmed = (p: Row) => {
     if (p.postType === 'official_news') return true; // names an official body (rule)
+    // a deadline confirmed by one official source (section 9): an official body named, or a link to its site
+    const mf = matchForm(p.text ?? '');
+    if (typesCfg.official_orgs.some((o) => containsPhrase(mf, o))) return true;
+    if (adCfg.official_domains.some((d) => (p.text ?? '').toLowerCase().includes(d))) return true;
     const mine = shingles(normalize(p.text ?? ''));
     return recent.some((o) => o.channel !== p.channel
       && Math.abs(o.postedAt.getTime() - p.postedAt.getTime()) <= cfg.news_confirm.window_hours * 3_600_000

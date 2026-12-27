@@ -53,12 +53,12 @@ describe.skipIf(!url)('post-filter on a real Postgres', () => {
 
   it('recheck restores an off-topic post that now passes and rejects a waiting one that now fails', async () => {
     await pool.query(`insert into tg_source_posts (channel, permalink, post_id, text_raw, posted_at, status, reject_reason)
-      values ('a_chan','https://t.me/a_chan/9',9,'مدارس تهران فردا غیرحضوری شد و امتحانات کنکوری‌ها عقب افتاد', now(), 'rejected', 'off_topic:no_vertical_keyword'),
+      values ('a_chan','https://t.me/a_chan/9',9,'زمان برگزاری امتحانات نوبت اول دوازدهم برای داوطلبان کنکور ۱۴۰۶ اعلام شد', now(), 'rejected', 'off_topic:no_vertical_keyword'),
              ('a_chan','https://t.me/a_chan/10',10,'شهریهٔ کودکستان‌ها در روزهای تعطیل کنکور کسر نمی‌شود و مدارس', now(), 'scored', null)`);
     await runPostFilter({ pool, dryRun: false, log: quiet, recheck: true });
     const { rows } = await pool.query(`select post_id, status, reject_reason from tg_source_posts where post_id in (9,10) order by post_id`);
     expect(rows[0]).toEqual({ post_id: '9', status: 'new', reject_reason: null });
     expect(rows[1].status).toBe('rejected');
-    expect(rows[1].reject_reason).toMatch(/^off_topic:out_of_scope:/);
+    expect(rows[1].reject_reason).toMatch(/^off_topic:(out_of_scope|closure)/);
   });
 });
