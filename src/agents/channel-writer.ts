@@ -5,8 +5,8 @@ import type pg from 'pg';
 import { copyGate, readWhitelist } from '../lib/copy-gate.js';
 import { readPrompt, type LlmClient } from '../lib/llm.js';
 import type { Logger } from '../lib/log.js';
-import { checkFields, readOfficialSources, render, sourceRef, type OfficialSources } from '../lib/render.js';
-import { CONTENT_TYPES, writerSchema, type Fact, type WriterOutput } from '../lib/schemas.js';
+import { certaintyProblem, checkFields, readOfficialSources, render, sourceRef, type OfficialSources } from '../lib/render.js';
+import { CONTENT_TYPES, verifierSchema, writerSchema, type Fact, type VerifierOutput, type WriterOutput } from '../lib/schemas.js';
 import { readCharter, type Charter } from '../lib/scoring.js';
 import type { Vertical } from '../lib/config.js';
 
@@ -37,6 +37,7 @@ async function examplesFor(pool: pg.Pool, slug: string, postType: string): Promi
 export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dryRun: boolean; log: Logger; limit?: number }) {
   const { pool, llm, dryRun, log } = deps;
   const prompt = readPrompt('writer');
+  const verifierPrompt = readPrompt('verifier');
   const official: OfficialSources = readOfficialSources();
   const whitelist = readWhitelist();
   // Facts and metadata only: no text_raw in this query.
@@ -65,12 +66,15 @@ export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dr
       let draft: { out: WriterOutput; html: string } | null = null;
       let status: 'pending' | 'blocked' = 'pending';
       let gateRuns = 0;
-      for (let attempt = 1; attempt <= 3 && !draft; attempt++) {
+      let verifierRuns = 0;
+      for (let attempt = 1; attempt <= 4 && !draft; attempt++) {
         const out = await llm.callJson<WriterOutput>({
           task: 'writer', system, user: JSON.stringify(baseInput) + (note ? `\n\n${note}` : ''), schema: writerSchema, mode: 'creative',
         });
         const html = render(out, charter, src);
         const problems = checkFields(out, html, charter);
+        const certainty = certaintyProblem(job.facts, out);
+        if (certainty) problems.push(certainty);
         if (problems.length) {
           if (attempt >= 2) throw new Error(`field limits failed twice: ${problems.join('; ')}`);
           note = `پاسخ قبلی این مشکل‌ها را داشت؛ دوباره بنویس: ${problems.join('؛ ')}`;
@@ -85,6 +89,19 @@ export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dr
           log.warn(`fact #${job.factId}: copy gate blocked (${gate.longest} shared words with ${gate.againstPermalink})`);
           if (gateRuns >= 2) { status = 'blocked'; draft = { out, html }; break; }
           note = 'پیش‌نویس قبلی بیش از حد به متن یک پست دیگر شبیه بود. با جمله‌بندی کاملاً تازه بنویس.';
+          continue;
+        }
+        // A second model pass compares the draft with the source for meaning only (opposite claims, a statement
+        // shown as a decision, wrong scope or deadline). Two failures leave the draft blocked for a person to see.
+        const check = await llm.callJson<VerifierOutput>({
+          task: 'verifier', system: verifierPrompt.text, schema: verifierSchema, mode: 'precise',
+          user: `پست منبع:\n${srcRows[0]?.text ?? ''}\n\nپیش‌نویس:\n${out.hook}\n${out.body}\n${out.takeaway}`,
+        });
+        if (!check.faithful) {
+          verifierRuns++;
+          log.warn(`fact #${job.factId}: verifier: ${check.problems.join('; ')}`);
+          if (verifierRuns >= 2) { status = 'blocked'; draft = { out, html }; break; }
+          note = `پیش‌نویس قبلی با منبع نمی‌خواند: ${check.problems.join('؛ ')}. فقط از نکته‌ها و با همان معنی بنویس.`;
           continue;
         }
         draft = { out, html };

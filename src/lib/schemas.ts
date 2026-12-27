@@ -32,8 +32,10 @@ export const factsSchema: JsonSchema = {
         when: { type: ['string', 'null'] },
         who: { type: ['string', 'null'] },
         number: { type: ['string', 'null'] },
+        scope: { type: ['string', 'null'] },
+        certainty: { enum: ['decided', 'said', 'resource'] },
       },
-      required: ['what', 'when', 'who', 'number'],
+      required: ['what', 'when', 'who', 'number', 'scope', 'certainty'],
       additionalProperties: false,
     } },
     source_url: { type: ['string', 'null'] },
@@ -56,7 +58,21 @@ export const writerSchema: JsonSchema = {
   additionalProperties: false,
 };
 
-export interface Fact { what: string; when: string | null; who: string | null; number: string | null }
+export interface Fact {
+  what: string; when: string | null; who: string | null; number: string | null;
+  /** who or where the fact is about, e.g. one province; facts stored before 2026-12-27 lack it */
+  scope?: string | null;
+  /** decided: an official decision; said: someone's statement or opinion; resource: study material or a how-to */
+  certainty?: 'decided' | 'said' | 'resource';
+}
+
+export const verifierSchema: JsonSchema = {
+  type: 'object',
+  properties: { faithful: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
+  required: ['faithful', 'problems'],
+  additionalProperties: false,
+};
+export interface VerifierOutput { faithful: boolean; problems: string[] }
 export interface FactsOutput { facts: Fact[]; source_url: string | null }
 export interface WriterOutput {
   hook: string; body: string; takeaway: string; source_url: string | null;

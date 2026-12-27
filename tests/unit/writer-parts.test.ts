@@ -40,7 +40,7 @@ describe('render and field limits', () => {
     const html = render({ ...fields, takeaway: 'A & B < C.' }, charter, { url: 'https://sanjesh.org/x?a=1&b=2', name: 'سازمان سنجش' });
     const parts = html.split('\n\n');
     expect(parts).toHaveLength(5);
-    expect(parts[0]).toBe(`<b>${fields.hook}</b>`);
+    expect(parts[0]).toBe(`<b>${fields.hook.replace(/[.]+$/, "")}</b>`);
     expect(parts[2]).toBe('A &amp; B &lt; C.');
     expect(parts[3]).toBe('منبع: <a href="https://sanjesh.org/x?a=1&amp;b=2">سازمان سنجش</a>');
     expect(parts[4]).toBe(charter.signature);
@@ -127,3 +127,18 @@ describe('types the client does not want (open question 14)', () => {
   });
 });
 
+
+describe('a statement must not become a decision', () => {
+  it('flags «قطعی شد» when every fact is only something someone said', async () => {
+    const { certaintyProblem } = await import('../../src/lib/render.js');
+    const facts = [{ certainty: 'said' as const }];
+    expect(certaintyProblem(facts, { hook: 'تاثیر معدل پایه یازدهم در کنکور قطعی شد', body: 'وزیر موافقت کرده است. این مهم است.', takeaway: 'منتظر بمانید.' })).toMatch(/قطعی شد/);
+    expect(certaintyProblem(facts, { hook: 'به گفتهٔ یک نماینده، تأثیر معدل باید مثبت باشد', body: 'او گفت تأثیر نباید قطعی شد. این نظر است.', takeaway: 'منتظر بمانید.' })).toBeNull();
+    expect(certaintyProblem([{ certainty: 'decided' as const }], { hook: 'برنامه امتحانات قطعی شد', body: 'a. b.', takeaway: 'c.' })).toBeNull();
+  });
+  it('the hook is rendered without a closing full stop', async () => {
+    const { render } = await import('../../src/lib/render.js');
+    const html = render({ hook: 'امتحانات حضوری است.', body: 'الف. ب.', takeaway: 'ج.' }, { slug: 'nahaei', layout: ['hook'], signature: 'x' } as never, null);
+    expect(html).toBe('<b>امتحانات حضوری است</b>');
+  });
+});

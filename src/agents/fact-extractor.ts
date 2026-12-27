@@ -11,7 +11,7 @@ export async function runFactExtractor(deps: { pool: pg.Pool; llm: LlmClient; dr
   const { pool, llm, dryRun, log } = deps;
   const prompt = readPrompt('fact-extractor');
   const { rows } = await pool.query(
-    `select p.id, p.permalink, p.text_raw from tg_source_posts p
+    `select p.id, p.permalink, p.text_raw, p.post_type from tg_source_posts p
        left join tg_facts f on f.source_post_id = p.id
       where p.status = 'selected' and f.id is null
       order by p.posted_at desc limit $1`, [deps.limit ?? 30]);
@@ -20,7 +20,7 @@ export async function runFactExtractor(deps: { pool: pg.Pool; llm: LlmClient; dr
   for (const r of rows) {
     try {
       const out = await llm.callJson<FactsOutput>({
-        task: 'fact-extractor', system: prompt.text, user: r.text_raw ?? '', schema: factsSchema, mode: 'precise',
+        task: 'fact-extractor', system: prompt.text, user: `نوع پست: ${r.post_type ?? 'official_news'}\n\n${r.text_raw ?? ''}`, schema: factsSchema, mode: 'precise',
       });
       const facts = out.facts.filter((f) => f.what.trim());
       for (const f of facts) {

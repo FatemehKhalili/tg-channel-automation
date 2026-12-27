@@ -44,7 +44,7 @@ export function render(fields: RenderFields, charter: Charter, source: SourceRef
   const parts: string[] = [];
   for (const section of charter.layout) {
     switch (section) {
-      case 'hook': parts.push(`<b>${escapeHtml(fields.hook.trim())}</b>`); break;
+      case 'hook': parts.push(`<b>${escapeHtml(fields.hook.trim().replace(/[.。]+$/, ''))}</b>`); break;
       case 'body': parts.push(escapeHtml(fields.body.trim())); break;
       case 'takeaway': parts.push(escapeHtml(fields.takeaway.trim())); break;
       case 'source': if (source) parts.push(`منبع: <a href="${escapeHtml(source.url)}">${escapeHtml(source.name)}</a>`); break;
@@ -71,3 +71,21 @@ export function checkFields(fields: RenderFields, rendered: string, charter: Cha
   if (len > charter.max_chars) problems.push(`rendered post is ${len} characters; the limit is ${charter.max_chars}`);
   return problems;
 }
+
+const DECISION_WORDS = ['قطعی شد', 'تصویب شد', 'تصمیم گرفته شد', 'ابلاغ شد', 'رسما', 'رسماً', 'نهایی شد', 'تایید شد', 'تأیید شد'];
+const ATTRIBUTION_WORDS = ['به گفته', 'گفته', 'گفت', 'خواستار', 'پیشنهاد', 'معتقد', 'به نظر', 'تاکید کرد', 'تأکید کرد', 'اظهار'];
+
+/**
+ * A draft must not turn someone's statement into a decision: when no fact is `decided`, the hook and body may
+ * not use decision words unless they also name who said it. Returns the problem, or null.
+ */
+export function certaintyProblem(facts: { certainty?: string }[], fields: RenderFields): string | null {
+  const known = facts.filter((f) => f.certainty);
+  if (!known.length || known.some((f) => f.certainty === 'decided' || f.certainty === 'resource')) return null;
+  const text = `${fields.hook} ${fields.body}`.replace(/\u200c/g, ' ');
+  const hit = DECISION_WORDS.find((w) => text.includes(w));
+  if (!hit) return null;
+  if (ATTRIBUTION_WORDS.some((w) => fields.hook.includes(w))) return null;
+  return `the facts are only statements, but the draft says «${hit}» without naming who said it`;
+}
+
