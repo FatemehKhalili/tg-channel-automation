@@ -7,7 +7,7 @@
   "tone": "گرم و آرام، قابل‌فهم برای والدین، بدون ایجاد اضطراب برای بچه‌ها",
   "max_chars": 600,
   "layout": ["hook", "body", "takeaway", "source", "signature"],
-  "signature": "@نام_کانال_خودمان",
+  "signature": "تیزهوشیار",
   "posts_per_day": 3,
   "publish_slots": ["08:30", "14:00", "20:30"]
 }

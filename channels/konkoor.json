@@ -7,7 +7,7 @@
   "tone": "آرام، دقیق، بدون هیجان کاذب",
   "max_chars": 600,
   "layout": ["hook", "body", "takeaway", "source", "signature"],
-  "signature": "@نام_کانال_خودمان",
+  "signature": "کنکوریار",
   "posts_per_day": 4,
   "publish_slots": ["09:30", "13:00", "17:30", "21:00"]
 }
