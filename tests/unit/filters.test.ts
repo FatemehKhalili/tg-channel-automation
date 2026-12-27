@@ -47,7 +47,7 @@ describe('off-topic filter', () => {
     expect(ot('امروز هوا خیلی خوب است و همه به پارک رفتند تا قدم بزنند')).toBe('off_topic:no_vertical_keyword');
   });
   it('keyword of the vertical, written with or without hamza', () => {
-    expect(ot('برنامه امتحانات پایه دوازدهم برای دی ماه منتشر شد', 'nahaei')).toBeNull();
+    expect(ot('برنامه امتحانات نهایی پایه دوازدهم برای دی ماه منتشر شد', 'nahaei')).toBeNull();
     expect(ot('نتایج آزمون ورودی مدارس نمونه دولتی پایهٔ نهم اعلام شد', 'tizhooshan')).toBeNull();
   });
 });
@@ -88,8 +88,15 @@ describe('audience scope (out_of_scope words and grades)', () => {
     expect(offTopicReason(post('رئیس سازمان اعلام کرد شهریهٔ کودکستان‌ها در روزهای تعطیل کسر نمی‌شود و آزمون', 'tizhooshan'), ot))
       .toMatch(/^off_topic:out_of_scope:/);
   });
-  it('keeps a school closure list that also names kindergartens', () => {
-    expect(offTopicReason(post('کلیه مدارس استان فردا غیرحضوری و پیش دبستانی ها تعطیل خواهند بود', 'konkoor'), ot)).toBeNull();
+  it('rejects school closure and remote-schooling news (answer 1)', () => {
+    expect(offTopicReason(post('کلیه مدارس استان فردا غیرحضوری و پیش دبستانی ها تعطیل خواهند بود', 'konkoor'), ot)).toBe('off_topic:closure');
+    expect(offTopicReason(post('راهنمای استفاده از شاد در روزهای تعطیلی مدارس برای دانش‌آموزان تیزهوشان', 'tizhooshan'), ot)).toBeNull();
+  });
+  it('rejects admitted-student news (answer 9)', () => {
+    expect(offTopicReason(post('آغاز ثبت نام پذیرفته شدگان کنکور دانشگاه آزاد ۱۴۰۵', 'konkoor'), ot)).toBe('off_topic:out_of_scope:پذیرفته شدگان');
+  });
+  it('a free downloadable booklet passes without the exam name (answer 12, wins over 2)', () => {
+    expect(offTopicReason(post('دانلود رایگان جزوه کامل علوم پایه هشتم با پاسخ', 'tizhooshan'), ot)).toBeNull();
   });
   it('rejects university and masters news for konkoor', () => {
     expect(offTopicReason(post('نتایج مصاحبه رشتهٔ فوریت‌های پزشکی دانشگاه آزاد برای داوطلبان اعلام شد', 'konkoor'), ot)).toBe('off_topic:out_of_scope:مصاحبه');
@@ -100,11 +107,12 @@ describe('audience scope (out_of_scope words and grades)', () => {
   });
   it('rejects posts that only name grades outside the audience', () => {
     expect(offTopicReason(post('نمونه سوال ریاضی پایهٔ دوازدهم با پاسخنامهٔ کامل برای دانش‌آموزان', 'tizhooshan'), ot)).toBe('off_topic:grade:12');
-    expect(offTopicReason(post('نمونه سوال ریاضی پایهٔ نهم فصل دو با پاسخنامهٔ کامل', 'tizhooshan'), ot)).toBeNull();
+    expect(offTopicReason(post('نمونه سوال ریاضی پایهٔ نهم فصل دو با پاسخنامهٔ کامل', 'tizhooshan'), ot)).toBe('off_topic:no_vertical_keyword');
+    expect(offTopicReason(post('نمونه سوال آزمون تیزهوشان پایهٔ نهم با پاسخنامهٔ کامل', 'tizhooshan'), ot)).toBeNull();
   });
-  it('accepts school closures and study posts for nahaei', () => {
-    expect(offTopicReason(post('مدارس اسلامشهر فردا غیرحضوری شد و امتحانات به هفتهٔ بعد رفت', 'nahaei'), ot)).toBeNull();
-    expect(offTopicReason(post('بانک سوالات مفهومی شیمی دوازدهم تجربی همراه با پاسخنامه', 'nahaei'), ot)).toBeNull();
+  it('general study posts need the exam name in nahaei (answer 2)', () => {
+    expect(offTopicReason(post('بانک سوالات مفهومی شیمی دوازدهم تجربی همراه با پاسخنامه', 'nahaei'), ot)).toBe('off_topic:no_vertical_keyword');
+    expect(offTopicReason(post('بانک سوالات امتحان نهایی شیمی دوازدهم همراه با پاسخنامه', 'nahaei'), ot)).toBeNull();
   });
 });
 

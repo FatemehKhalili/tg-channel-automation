@@ -117,3 +117,9 @@ export function unwantedTypeReason(text: string | null, channel: string, cfg: Po
   if (type === 'social' && anyOf(matchForm(text ?? ''), cfg.greeting_reject_words ?? [])) return 'off_topic:greeting';
   return null;
 }
+
+/** News or deadline by the rules; the post-filter lets these use the news keywords (answer to open question 2). */
+export function isNewsByRules(text: string | null, channel: string, cfg: PostTypesConfig, adCfg: FiltersConfig['ad']): boolean {
+  const t = classifyByRules(text, channel, cfg, adCfg);
+  return t === 'official_news' || t === 'deadline';
+}

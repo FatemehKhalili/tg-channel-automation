@@ -3,7 +3,7 @@
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { parseCsv } from '../lib/csv.js';
-import { classifyByRules, readPostTypesConfig, POST_TYPES, unwantedTypeReason } from '../lib/classify.js';
+import { classifyByRules, readPostTypesConfig, POST_TYPES, unwantedTypeReason, isNewsByRules } from '../lib/classify.js';
 import { readFiltersConfig, runFilters } from '../lib/filters.js';
 import { getPool, closePool } from '../lib/db.js';
 import { loadPosts } from '../agents/post-filter.js';
@@ -29,7 +29,7 @@ if (live) {
   const ids = new Set(rows.map((r) => Number(r[0])).filter((n) => Number.isFinite(n)));
   const all = await loadPosts(pool, 'true');
   const fcfg = readFiltersConfig(); const tcfg = readPostTypesConfig();
-  const decisions = runFilters(all, ids, fcfg, (p) => unwantedTypeReason(p.text, p.channel, tcfg, fcfg.ad));
+  const decisions = runFilters(all, ids, fcfg, (p) => unwantedTypeReason(p.text, p.channel, tcfg, fcfg.ad), (p) => isNewsByRules(p.text, p.channel, tcfg, fcfg.ad));
   await closePool();
   for (const r of rows) {
     const d = decisions.get(Number(r[0]));

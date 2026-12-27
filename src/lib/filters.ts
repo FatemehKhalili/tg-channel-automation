@@ -25,6 +25,14 @@ export interface FiltersConfig {
     /** out of scope only when none of `unless` is in the text, e.g. kindergartens named in a school-closure list */
     out_of_scope_soft?: { words: string[]; unless: string[] };
     grades?: Partial<Record<Vertical, number[]>>;
+    /** school or university closure / remote-schooling news is not relevant (answer 1) */
+    closure?: { subjects: string[]; words: string[]; head_chars?: number; unless_head?: string[] };
+    /** posts that pass without a vertical keyword when every group has a match (answers 12, 13, 15) */
+    allow_without_vertical?: { why: string; all_of: string[][] }[];
+    /** religious programmes, rejected when named in the first line (answer 15) */
+    religious?: { title_words: string[] };
+    /** for news and deadlines only: words that stand in for the vertical's keywords (answer 2 covers study posts) */
+    news_keywords?: Partial<Record<Vertical, string[]>>;
   };
   duplicate: { similarity: number; window_days: number };
 }
@@ -115,7 +123,7 @@ export function gradesMentioned(text: string): number[] {
 }
 
 /** Off-topic filter: no text, too short, outside our audience, or none of the vertical's keywords. */
-export function offTopicReason(post: Pick<FilterPost, 'text' | 'hasText' | 'vertical'>, cfg: FiltersConfig['off_topic']): string | null {
+export function offTopicReason(post: Pick<FilterPost, 'text' | 'hasText' | 'vertical'>, cfg: FiltersConfig['off_topic'], isNews = false): string | null {
   if (!post.hasText || !post.text) return 'off_topic:no_text';
   if (normalizeText(post.text).length < cfg.min_chars) return 'off_topic:too_short';
   const mf = matchForm(post.text);
@@ -132,8 +140,21 @@ export function offTopicReason(post: Pick<FilterPost, 'text' | 'hasText' | 'vert
     const g = gradesMentioned(post.text);
     if (g.length && !g.some((x) => allowed.includes(x))) return `off_topic:grade:${g.sort((a, b) => a - b).join(',')}`;
   }
-  const kws = cfg.vertical_keywords[post.vertical] ?? [];
-  if (!kws.some((k) => containsPhrase(mf, k))) return 'off_topic:no_vertical_keyword';
+  if (cfg.closure) {
+    // the closure must be what the post is about: subject and closure word near the top, and not a how-to guide
+    const head = matchForm(post.text.slice(0, cfg.closure.head_chars ?? 160));
+    const firstLine = matchForm(post.text.split('\n')[0] ?? '');
+    const isGuide = (cfg.closure.unless_head ?? []).some((w) => containsPhrase(firstLine, w));
+    if (!isGuide && cfg.closure.subjects.some((w) => containsPhrase(head, w)) && cfg.closure.words.some((w) => containsPhrase(head, w))) {
+      return 'off_topic:closure';
+    }
+  }
+  const title = matchForm(post.text.split('\n')[0] ?? '');
+  const rel = cfg.religious?.title_words.find((w) => containsPhrase(title, w));
+  if (rel) return `off_topic:religious:${rel}`;
+  const kws = [...(cfg.vertical_keywords[post.vertical] ?? []), ...(isNews ? cfg.news_keywords?.[post.vertical] ?? [] : [])];
+  const allowed2 = (cfg.allow_without_vertical ?? []).some((r) => r.all_of.every((g) => g.some((w) => containsPhrase(mf, w))));
+  if (!allowed2 && !kws.some((k) => containsPhrase(mf, k))) return 'off_topic:no_vertical_keyword';
   return null;
 }
 
@@ -145,7 +166,7 @@ export function offTopicReason(post: Pick<FilterPost, 'text' | 'hasText' | 'vert
  * window_days whose normalized text is more than `similarity` alike.
  */
 /** `extra`: one more check after ad and off-topic, e.g. post types that are never used (classify.ts). */
-export function runFilters(posts: FilterPost[], targetIds: Set<number>, cfg: FiltersConfig, extra?: (p: FilterPost) => string | null): Map<number, Decision> {
+export function runFilters(posts: FilterPost[], targetIds: Set<number>, cfg: FiltersConfig, extra?: (p: FilterPost) => string | null, isNews?: (p: FilterPost) => boolean): Map<number, Decision> {
   const sorted = [...posts].sort((a, b) => a.postedAt.getTime() - b.postedAt.getTime() || a.id - b.id);
   const sh = new Map<number, Set<string>>();
   for (const p of sorted) if (p.hasText && p.text) sh.set(p.id, shingles(normalize(p.text)));
@@ -155,7 +176,7 @@ export function runFilters(posts: FilterPost[], targetIds: Set<number>, cfg: Fil
   for (let i = 0; i < sorted.length; i++) {
     const p = sorted[i]!;
     if (!targetIds.has(p.id)) continue;
-    const reason = adReason(p, cfg.ad) ?? offTopicReason(p, cfg.off_topic) ?? extra?.(p) ?? duplicateReason(p, i);
+    const reason = adReason(p, cfg.ad) ?? offTopicReason(p, cfg.off_topic, isNews?.(p) ?? false) ?? extra?.(p) ?? duplicateReason(p, i);
     out.set(p.id, reason ? { pass: false, reason } : { pass: true });
   }
   return out;
