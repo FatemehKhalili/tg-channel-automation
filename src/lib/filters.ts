@@ -15,6 +15,8 @@ export interface FiltersConfig {
     official_domains: string[];
     /** phone numbers in a source channel's own fixed signature; not counted as ads (open question 3) */
     signature_phones?: Record<string, string[]>;
+    /** lines with these words are an ad footer under useful news (open question 4): removed before the ad checks */
+    footer_markers?: string[];
   };
   off_topic: {
     min_chars: number;
@@ -49,8 +51,15 @@ const HANDLE_RE = /(?<![\w.])@([A-Za-z][A-Za-z0-9_]{3,31})/g;
 
 /** Ad filter. Returns the first matching rule as "ad:<rule>", or null. */
 export function adReason(post: Pick<FilterPost, 'text' | 'channel'>, cfg: FiltersConfig['ad']): string | null {
-  const raw = post.text ?? '';
+  let raw = post.text ?? '';
   if (!raw) return null;
+  // useful news with an ad footer passes once the footer is dropped (answer to open question 4, 2026-12-27)
+  if (cfg.footer_markers?.length) {
+    // only below the first line, and only when real news is left: a post that is all advertising stays an ad
+    const lines = raw.split('\n');
+    const kept = lines.filter((line, i) => i === 0 || !cfg.footer_markers!.some((w) => containsPhrase(matchForm(line), w)));
+    if (kept.length < lines.length && normalizeText(kept.join(' ')).length >= 80) raw = kept.join('\n');
+  }
   const mf = matchForm(raw);
   for (const kw of cfg.keywords) if (containsPhrase(mf, kw)) return `ad:keyword:${kw}`;
   const ascii = toAsciiDigits(raw);
@@ -135,7 +144,8 @@ export function offTopicReason(post: Pick<FilterPost, 'text' | 'hasText' | 'vert
  * A post is a duplicate of an earlier post (by posted_at, then id) in the last
  * window_days whose normalized text is more than `similarity` alike.
  */
-export function runFilters(posts: FilterPost[], targetIds: Set<number>, cfg: FiltersConfig): Map<number, Decision> {
+/** `extra`: one more check after ad and off-topic, e.g. post types that are never used (classify.ts). */
+export function runFilters(posts: FilterPost[], targetIds: Set<number>, cfg: FiltersConfig, extra?: (p: FilterPost) => string | null): Map<number, Decision> {
   const sorted = [...posts].sort((a, b) => a.postedAt.getTime() - b.postedAt.getTime() || a.id - b.id);
   const sh = new Map<number, Set<string>>();
   for (const p of sorted) if (p.hasText && p.text) sh.set(p.id, shingles(normalize(p.text)));
@@ -145,7 +155,7 @@ export function runFilters(posts: FilterPost[], targetIds: Set<number>, cfg: Fil
   for (let i = 0; i < sorted.length; i++) {
     const p = sorted[i]!;
     if (!targetIds.has(p.id)) continue;
-    const reason = adReason(p, cfg.ad) ?? offTopicReason(p, cfg.off_topic) ?? duplicateReason(p, i);
+    const reason = adReason(p, cfg.ad) ?? offTopicReason(p, cfg.off_topic) ?? extra?.(p) ?? duplicateReason(p, i);
     out.set(p.id, reason ? { pass: false, reason } : { pass: true });
   }
   return out;

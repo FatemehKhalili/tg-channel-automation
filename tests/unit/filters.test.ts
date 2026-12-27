@@ -19,6 +19,11 @@ describe('ad filter', () => {
   it('a contact handle with a contact word', () => {
     expect(ad('برای مشاوره رایگان به آیدی @moshaver_konkur پیام بدهید')).toBe('ad:contact_id');
   });
+  it('useful news with an ad footer passes; the footer is not counted (open question 4)', () => {
+    const news = 'کارنامه نهایی کنکور سراسری منتشر شد و داوطلبان برای دریافت کارنامه به سایت سازمان سنجش مراجعه کنند. انتخاب رشته از هفتهٔ آینده آغاز می‌شود.';
+    expect(ad(`${news}\n☎️ برای مشاوره انتخاب رشته با شماره ۰۹۱۲ ۱۲۳ ۴۵۶۷ تماس بگیرید`)).toBeNull();
+    expect(ad(`${news}\n🖇 رزرو مشاوره تحصیلی تلفنی\nبا ۹۹۰ هزار تومان`)).toBe('ad:price');
+  });
   it('does not count the channel signing its own posts', () => {
     expect(ad('برنامهٔ مطالعاتی هفتهٔ اول دی برای ثبت نام نکرده‌ها\n@City_Konkur')).toBeNull();
   });

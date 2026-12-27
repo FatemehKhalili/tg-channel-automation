@@ -14,7 +14,8 @@ import {
 import { jaccard, shingles } from '../lib/similarity.js';
 
 export const NEWS_TYPES: PostType[] = ['official_news', 'deadline'];
-export const CONTENT_TYPES: PostType[] = ['study_content', 'motivation', 'guide'];
+// motivation is not used: the client rejects motivational posts (open question 14, 2026-12-27)
+export const CONTENT_TYPES: PostType[] = ['study_content', 'guide'];
 
 interface Row {
   id: number; permalink: string; channel: string; vertical: Vertical; text: string | null;

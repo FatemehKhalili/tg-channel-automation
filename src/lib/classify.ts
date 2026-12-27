@@ -31,6 +31,7 @@ export interface PostTypesConfig {
   howto_words?: string[];
   speculation_words?: string[];
   decision_words?: string[];
+  greeting_reject_words?: string[];
 }
 
 const PHONE_OR_URL = /(?:https?:\/\/|www\.)\S+|(?:\+98|0098|\b0)\d[\d\s-]{8,12}\d/gi;
@@ -104,4 +105,15 @@ export function classifyByRules(text: string | null, channel: string, cfg: PostT
 
   if (motivational) return 'motivation';
   return 'other';
+}
+
+/**
+ * Posts the client does not want at all (answer to open question 14, 2026-12-27): motivational posts,
+ * occasion greetings and good-morning posts, with no exception. Used by the post-filter.
+ */
+export function unwantedTypeReason(text: string | null, channel: string, cfg: PostTypesConfig, adCfg: FiltersConfig['ad']): string | null {
+  const type = classifyByRules(text, channel, cfg, adCfg);
+  if (type === 'motivation') return 'off_topic:motivation';
+  if (type === 'social' && anyOf(matchForm(text ?? ''), cfg.greeting_reject_words ?? [])) return 'off_topic:greeting';
+  return null;
 }

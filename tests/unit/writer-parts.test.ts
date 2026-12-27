@@ -5,7 +5,7 @@ import { readCharter } from '../../src/lib/scoring.js';
 import { buildWriterPrompt } from '../../src/agents/channel-writer.js';
 import { readPrompt } from '../../src/lib/llm.js';
 import { entitiesToHtml } from '../../src/lib/tg-html.js';
-import { classifyByRules, readPostTypesConfig } from '../../src/lib/classify.js';
+import { classifyByRules, readPostTypesConfig, unwantedTypeReason } from '../../src/lib/classify.js';
 import { readFiltersConfig } from '../../src/lib/filters.js';
 import { dueSlot } from '../../src/agents/publisher.js';
 
@@ -114,3 +114,16 @@ describe('publish slots', () => {
     expect(dueSlot(charter, new Date('2026-12-08T08:00:00Z'))).toBeNull();
   });
 });
+
+describe('types the client does not want (open question 14)', () => {
+  const t = readPostTypesConfig(); const ad = readFiltersConfig().ad;
+  it.each([
+    ['خسته‌ای ولی نزدیکی، ادامه بده', 'off_topic:motivation'],
+    ['روز دانشجو مبارک 🎓', 'off_topic:greeting'],
+    ['وضعیت همه‌مون وقتی معلم میگه برگه‌ها رو بیارید جلو', null],
+    ['کلیه مدارس شهرستان ورامین سه شنبه به صورت غیرحضوری برگزار خواهد شد', null],
+  ])('%s -> %s', (text, reason) => {
+    expect(unwantedTypeReason(text, 'konkur_in', t, ad)).toBe(reason);
+  });
+});
+
