@@ -1,0 +1,7 @@
+{
+  "_doc": "Exception to section 3 (client, 2026-12-27): only these channels are read with a Telegram user account, because their web preview is off. Every other channel stays on the public t.me/s page. Read only: no joining, posting, reacting or marking as read.",
+  "channels": ["konkur_in", "Mrkonkori"],
+  "first_run_posts": 30,
+  "max_posts_per_run": 50,
+  "pause_seconds": [20, 40]
+}

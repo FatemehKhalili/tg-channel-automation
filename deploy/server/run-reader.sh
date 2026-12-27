@@ -12,4 +12,6 @@ mkdir -p logs
 exec 9>logs/.pipeline.lock
 flock -w 900 9
 echo "=== $(date -u +%FT%TZ) cron run" >> logs/cron-channel-reader.log
-exec npm run --silent agent:reader >> logs/cron-channel-reader.log 2>&1
+npm run --silent agent:reader >> logs/cron-channel-reader.log 2>&1 || true
+# konkur_in and Mrkonkori with the user account; does nothing until an account is configured
+exec npm run --silent agent:user-reader >> logs/cron-user-reader.log 2>&1

@@ -5,6 +5,7 @@ import { readSources, type SourceRow } from '../lib/config.js';
 import { parseChannelPage, type ParsedPost } from '../lib/parse-page.js';
 import { fetchChannelPage, PreviewUnavailableError, defaultSleep, type FetchPageOptions } from '../lib/telegram-web.js';
 import type { Logger } from '../lib/log.js';
+import { notConfiguredReason, readUserChannels } from '../lib/telegram-user.js';
 
 export interface ReaderOptions extends FetchPageOptions {
   dryRun: boolean;
@@ -80,6 +81,11 @@ export async function runChannelReader(opts: ReaderOptions): Promise<ReaderResul
     await syncSources(pool!, sources);
     const active = new Set((await pool!.query<{ channel: string }>('select channel from tg_sources where active')).rows.map((r) => r.channel));
     sources = sources.filter((s) => active.has(s.channel));
+  }
+  // channels read by user-reader once an account is configured are not requested here
+  if (!opts.sources && notConfiguredReason() === null) {
+    const viaUser = new Set(readUserChannels().channels.map((c) => c.toLowerCase()));
+    sources = sources.filter((s) => !viaUser.has(s.channel.toLowerCase()));
   }
   if (opts.onlyChannel) sources = sources.filter((s) => s.channel.toLowerCase() === opts.onlyChannel!.toLowerCase());
 
