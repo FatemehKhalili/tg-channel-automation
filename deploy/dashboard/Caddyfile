@@ -1,0 +1,24 @@
+# Dashboard behind a reverse proxy (section 16): Caddy serves only the dashboard folder, nothing else of the
+# project (.env, logs, backups and secrets are outside its root). Replace the two placeholders before use.
+#
+# With a domain or subdomain pointing at this server (ports 80 and 443 open): Caddy gets HTTPS by itself.
+#   DASHBOARD_HOST = dashboard.example.com
+# Without a domain: use ":8080" as the address; plain HTTP, reachable by whoever can reach the server.
+
+DASHBOARD_HOST {
+	root * DASHBOARD_DIR
+	file_server
+	# only the page itself: no folder listing, nothing outside the folder
+	header {
+		Cache-Control "no-cache"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	# Optional, against section 16 ("no login"): only if the page becomes reachable from the open internet.
+	# Make the hash on the server with `caddy hash-password` and paste it in place of HASH; the password itself
+	# never goes into this file, the repository or a chat.
+	# basic_auth {
+	# 	team HASH
+	# }
+}

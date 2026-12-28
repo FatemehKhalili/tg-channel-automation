@@ -6,5 +6,5 @@ logs/
 labels/
 secrets/
 *.session
-dashboard/
-backups/
+/dashboard/
+/backups/
