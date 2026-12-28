@@ -142,3 +142,11 @@ describe('a statement must not become a decision', () => {
     expect(html).toBe('<b>امتحانات حضوری است</b>');
   });
 });
+
+describe('sentence count ignores dots in web addresses', () => {
+  it('a takeaway with my.medu.ir is one sentence', async () => {
+    const { checkFields } = await import('../../src/lib/render.js');
+    const p = checkFields({ hook: 'مهلت ثبت‌نام المپیاد تمدید شد', body: 'مهلت تا پایان دوشنبه است. ثبت‌نام در سامانهٔ my.medu.ir انجام می‌شود.', takeaway: 'تا پایان دوشنبه در my.medu.ir ثبت‌نام کنید.' }, 'x', { max_chars: 600 } as never);
+    expect(p).toEqual([]);
+  });
+});

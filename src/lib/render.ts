@@ -58,7 +58,9 @@ export function render(fields: RenderFields, charter: Charter, source: SourceRef
 /** Field limits of section 10, checked in code. Returns the problems found (empty when fine). */
 export function checkFields(fields: RenderFields, rendered: string, charter: Charter): string[] {
   const problems: string[] = [];
-  const sentences = (s: string) => s.split(/[.!?؟…]+/).map((x) => x.trim()).filter(Boolean).length;
+  // dots inside web addresses (my.medu.ir) and numbers (2.5) do not end a sentence
+  const sentences = (s: string) => s.replace(/(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+(?:\/\S*)?/g, 'URL').replace(/(\d)\.(\d)/g, '$1,$2')
+    .split(/[.!?؟…]+/).map((x) => x.trim()).filter(Boolean).length;
   const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
   if (words(fields.hook) >= 12) problems.push(`hook has ${words(fields.hook)} words; it must be under 12`);
   if (sentences(fields.hook) !== 1) problems.push('hook must be one sentence');
