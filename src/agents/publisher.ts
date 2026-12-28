@@ -66,8 +66,8 @@ export async function runPublisher(opts: {
       try {
         await client.query('begin');
         await client.query(
-          `insert into tg_posts (draft_id, channel_slug, tg_message_id, published_at) values ($1,$2,$3,to_timestamp($4))`,
-          [d.id, slug, msg.message_id, msg.date]);
+          `insert into tg_posts (draft_id, channel_slug, tg_message_id, published_at, chat) values ($1,$2,$3,to_timestamp($4),$5)`,
+          [d.id, slug, msg.message_id, msg.date, String(chat)]);
         await client.query(`update tg_drafts set status='published' where id=$1`, [d.id]);
         await client.query('commit');
       } catch (err) { await client.query('rollback'); throw err; } finally { client.release(); }

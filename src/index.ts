@@ -12,6 +12,7 @@ import { runFactExtractor } from './agents/fact-extractor.js';
 import { runChannelWriter } from './agents/channel-writer.js';
 import { runReviewBot } from './agents/review-bot.js';
 import { runPublisher } from './agents/publisher.js';
+import { runMetricsCollector } from './agents/metrics-collector.js';
 import { createLlmFromEnv } from './lib/llm.js';
 
 function need(name: string): string {
@@ -65,6 +66,9 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
       pool: getPool(), token: need('TELEGRAM_BOT_TOKEN'), log: createLogger('publisher'), dryRun: args.dryRun,
       now: args.now, overrideChat: process.env.TELEGRAM_PUBLISH_CHAT_ID || undefined,
     });
+  },
+  'metrics-collector': async (args) => {
+    await runMetricsCollector({ pool: getPool(), log: createLogger('metrics-collector'), dryRun: args.dryRun, token: process.env.TELEGRAM_BOT_TOKEN });
   },
   // Stages 3 and 4 in order, the way the timers will run them on the server.
   'pipeline': async (args) => {

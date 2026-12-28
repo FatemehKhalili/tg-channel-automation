@@ -22,6 +22,7 @@
     "agent:writer-pipeline": "tsx src/index.ts agent:pipeline",
     "agent:review-bot": "tsx src/index.ts agent:review-bot",
     "agent:publisher": "tsx src/index.ts agent:publisher",
+    "agent:metrics": "tsx src/index.ts agent:metrics-collector",
     "model:check": "tsx src/tools/model-check.ts",
     "drafts:withdraw": "tsx src/tools/withdraw-drafts.ts",
     "agent:user-reader": "tsx src/index.ts agent:user-reader",
