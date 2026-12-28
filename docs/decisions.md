@@ -105,3 +105,11 @@ three channels; our own channel is tagged at the foot instead (real usernames no
 plain-text names stay). The source stays in the database (tg_facts.source_permalink) and in the review card's
 header. The charters' layout drops "source"; the publisher also strips a source line from drafts written before
 this, and an edit pasted back with the card header keeps only the post.
+
+## 2026-12-28: first real channel, tizhooshan only
+
+The client asked for the tizhooshan channel first: @nokhbeganjavan_tizhooshan ("نخبگان جوان | تیزهوشان"),
+with the bot as admin (checked read-only: administrator, can_post_messages). Its charter now has that chat and
+the handle as signature. nahaei and konkoor stay on placeholders. Nothing goes to a real channel until Fatima
+says so: the publisher skips real channels unless PUBLISH_TO_REAL_CHANNELS=yes, and with the test-channel
+override (TELEGRAM_PUBLISH_CHAT_ID) set, everything goes to the test channel.

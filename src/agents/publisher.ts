@@ -43,6 +43,8 @@ export async function runPublisher(opts: {
     const charter = readCharter(slug);
     const chat = opts.overrideChat || charter.telegram_chat;
     if (!opts.overrideChat && chat.includes('نام_کانال')) { log.warn(`${slug}: telegram_chat is still a placeholder; skipped`); continue; }
+    // Real channels only once Fatima says so: until then every run needs the test-channel override.
+    if (!opts.overrideChat && process.env.PUBLISH_TO_REAL_CHANNELS !== 'yes') { log.warn(`${slug}: publishing to ${chat} is not switched on (PUBLISH_TO_REAL_CHANNELS); skipped`); continue; }
     let limit = 1000;
     if (!opts.now) {
       const slot = dueSlot(charter, at);
