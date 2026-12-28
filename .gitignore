@@ -7,3 +7,4 @@ labels/
 secrets/
 *.session
 dashboard/
+backups/

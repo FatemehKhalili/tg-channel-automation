@@ -35,3 +35,14 @@ channels_read=13 channels_failed=3 posts_seen=499 inserted=499. کانال‌ه�
 ## تأیید تاریخ با چشم روی پست واقعی
 
 [پس از اجرا روی سرور پر می‌شود]
+
+## Our own channels (2026-12-28)
+
+- Views of our posts come from the same public page: `t.me/s/<username>?before=<message id + 1>` shows that
+  message and the ones before it, with `.tgme_widget_message_views` ("2", "1.2K"), parsed by the same code as
+  the reader. Checked on @nokhbeganjavan_test: messages 4 and 5 showed 2 views each, 3 subscribers.
+- A private channel (no username) has no public page, so its views cannot be read at all; the Bot API has no
+  call for a message's views. The test channel was made public for this.
+- A public channel with no posts yet (@nokhbeganjavan_tizhooshan on 2026-12-28) still shows
+  `.tgme_channel_info_counter` with "2 subscribers", but no `tgme_channel_history`; the member count is read
+  from it directly.

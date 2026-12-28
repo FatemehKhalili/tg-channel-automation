@@ -123,3 +123,24 @@ override (TELEGRAM_PUBLISH_CHAT_ID) set, everything goes to the test channel.
   spelled in words is sent back (code check), so spelling numbers out is no way round the copy gate.
 - Signatures until their channels exist: «نخبگان جوان | نهایی», «نخبگان جوان | کنکور»; tizhooshan uses its handle.
   The publisher swaps the old temporary names (نهایی‌یار، کنکوریار، تیزهوشیار) in drafts written before this.
+
+## Delivery 4 (2026-12-28)
+
+- **Measurement window.** Section 12 gives a six-hour window per reading. It opens three hours before the
+  mark (21h for 24h, 69h for 72h); the first reading after it opens is kept, with the time it was read. Two runs a
+  day (08:45 and 20:45 Tehran) mean a 24-hour reading lands between 21 and 33 hours.
+- **"Actual" for a prediction** is the 24-hour view count.
+- **Time band of the phase-one median.** Morning before 12:00, afternoon before 17:00, evening after (Tehran). A
+  draft is predicted for the next charter slot after it was written. If the band has fewer than ten posts, the
+  channel's last ten are used.
+- **Only real-channel posts count** for predictions and the dashboard; test-channel views say nothing about the
+  audience.
+- **Phase two (regression)** is not built: it starts at 150 posts and only replaces the median if it beats it.
+- **Prediction error on the dashboard** is the median relative error on 24-hour views, for the model in use and for
+  the simple median, side by side.
+- **Backup without pg_dump.** The server has no admin rights and no pg_dump, so `npm run backup` writes every tg_
+  table as gzipped JSON, seven days kept, with a restore command. Supabase also takes daily backups.
+- **Dashboard serving.** Section 16 asks for a reverse proxy on the server; without sudo the page is built in
+  `dashboard/` and served once someone with admin rights adds a proxy.
+- **Fourth model call.** Besides classifier, extractor and writer (section 22 says three), a verifier compares
+  each draft's meaning with its source. It stopped a headline that said the opposite of its source in testing.

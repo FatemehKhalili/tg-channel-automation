@@ -44,4 +44,6 @@ else
   npm run --silent agent:fact-extractor -- --since-days=7 >> "$LOG" 2>&1 || echo "fact-extractor failed" >> "$LOG"
   npm run --silent agent:channel-writer >> "$LOG" 2>&1 || echo "channel-writer failed" >> "$LOG"
   npm run --silent agent:predictor >> "$LOG" 2>&1 || echo "reach-predictor failed" >> "$LOG"
+  # daily copy of every tg_ table in backups/, seven days kept (no pg_dump on this server)
+  npm run --silent backup >> "$LOG" 2>&1 || echo "backup failed" >> "$LOG"
 fi
