@@ -15,3 +15,19 @@ describe('dashboard page (section 16)', () => {
     expect(html).toContain('class="alarm"');
   });
 });
+
+describe('review bot code version', () => {
+  it('changes when a file changes', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { tmpdir } = await import('node:os');
+    const { codeVersion } = await import('../../src/agents/review-bot.js');
+    const root = mkdtempSync(join(tmpdir(), 'cv-'));
+    mkdirSync(join(root, 'src'));
+    writeFileSync(join(root, 'src', 'a.ts'), 'one');
+    const v1 = codeVersion(root);
+    expect(codeVersion(root)).toBe(v1);
+    writeFileSync(join(root, 'src', 'a.ts'), 'two');
+    expect(codeVersion(root)).not.toBe(v1);
+  });
+});

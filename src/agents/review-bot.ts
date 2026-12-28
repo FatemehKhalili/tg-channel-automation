@@ -1,6 +1,9 @@
 // Human gate (section 11). Runs as a long-lived process: posts each pending draft to the review group as a card
 // with three buttons, records the decision, asks for a reason on reject and for the edited text on "edit".
 // A draft that waits 12 hours expires. Buttons are removed after the first click.
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { Bot, InlineKeyboard, type Context } from 'grammy';
 import type pg from 'pg';
 import type { Logger } from '../lib/log.js';
@@ -122,6 +125,19 @@ export function createReviewBot(opts: { pool: pg.Pool; token: string; chatId: st
   return bot;
 }
 
+/** A hash of the code and settings; the running bot compares it each minute to notice an update. */
+export function codeVersion(root = process.env.PROJECT_ROOT ?? process.cwd()): string {
+  const files: string[] = [];
+  const walk = (p: string) => {
+    let st; try { st = statSync(p); } catch { return; }
+    if (st.isDirectory()) for (const f of readdirSync(p).sort()) walk(join(p, f)); else files.push(p);
+  };
+  for (const top of ['src', 'config', 'channels', 'prompts', 'package.json']) walk(join(root, top));
+  const h = createHash('sha1');
+  for (const f of files) { h.update(f); h.update(readFileSync(f)); }
+  return h.digest('hex');
+}
+
 /** Runs the bot and, every minute, expires old drafts and posts new cards. */
 export async function runReviewBot(opts: { pool: pg.Pool; token: string; chatId: string; log: Logger; once?: boolean }) {
   const { pool, log, chatId } = opts;
@@ -135,11 +151,20 @@ export async function runReviewBot(opts: { pool: pg.Pool; token: string; chatId:
   };
   await tick();
   if (opts.once) return;
-  const timer = setInterval(tick, 60_000);
+  // The server does not allow stopping a process with a signal, so after a code update the bot stops itself:
+  // each minute it compares the code with the version it started on, exits cleanly if they differ, and the
+  // */5 cron line starts it again on the new code.
+  const started = codeVersion();
+  let updated = false;
   const stop = () => { clearInterval(timer); void bot.stop(); };
+  const timer = setInterval(() => {
+    if (codeVersion() !== started) { updated = true; log.info('code updated; stopping so cron starts the new version'); stop(); return; }
+    void tick();
+  }, 60_000);
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
   log.info('listening for decisions (Ctrl+C to stop)');
   await bot.start({ allowed_updates: ['callback_query', 'message'] });
+  if (updated) log.info('stopped for the update');
 }
 
 /** If a reviewer pastes back the whole card, keep only the post between the rules: the header never reaches a channel. */
