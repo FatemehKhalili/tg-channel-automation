@@ -123,6 +123,8 @@
 3. Caddy باید بتواند پوشه را بخواند: `chmod o+x $HOME $HOME/tg-channel-automation && chmod -R o+rX $HOME/tg-channel-automation/dashboard`
 4. `sudo systemctl reload caddy`. بعد آدرس را در مرورگر باز کنید.
 
+**سرور فعلی (فقط WireGuard، بدون دامنه):** فایل `deploy/dashboard/Caddyfile.wireguard` فقط روی `10.247.250.1:8080` گوش می‌دهد و پوشهٔ `/srv/tg-dashboard` را سرو می‌کند. در `.env` هم `DASHBOARD_OUTPUT_DIR=/srv/tg-dashboard` است، پس پوشهٔ خانه بسته می‌ماند. برگرداندن: `sudo systemctl disable --now caddy`.
+
 **رمز:** سند گفته داشبورد لاگین ندارد. تا وقتی صفحه فقط از WireGuard یا شبکهٔ داخلی باز است، رمز لازم نیست. اگر از اینترنت باز شد، بخش `basic_auth` در Caddyfile را فعال کنید. هش رمز را روی خود سرور با `caddy hash-password` بسازید. رمز در فایل، مخزن یا چت نمی‌آید. این تصمیم را در docs/decisions.md هم بنویسید.
 
 ## خاموش و روشن کردن یک کانال منبع
