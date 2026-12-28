@@ -187,3 +187,19 @@ describe('an edit pasted with the card header', () => {
     expect(cardBodyOnly('<b>تیتر</b>\n\nمتن.')).toBe('<b>تیتر</b>\n\nمتن.');
   });
 });
+
+describe('signature on edited posts', () => {
+  it('adds the signature once', async () => {
+    const { withSignature } = await import('../../src/agents/publisher.js');
+    expect(withSignature('<b>تیتر</b>\n\nمتن.', '@nokhbeganjavan_tizhooshan')).toBe('<b>تیتر</b>\n\nمتن.\n\n@nokhbeganjavan_tizhooshan');
+    expect(withSignature('متن.\n\n@nokhbeganjavan_tizhooshan\n', '@nokhbeganjavan_tizhooshan')).toBe('متن.\n\n@nokhbeganjavan_tizhooshan');
+  });
+});
+
+describe('temporary signature replaced', () => {
+  it('swaps تیزهوشیار for the handle', async () => {
+    const { withSignature } = await import('../../src/agents/publisher.js');
+    expect(withSignature('متن.\n\nتیزهوشیار', '@nokhbeganjavan_tizhooshan')).toBe('متن.\n\n@nokhbeganjavan_tizhooshan');
+    expect(withSignature('متن.\n\nکنکوریار', 'کنکوریار')).toBe('متن.\n\nکنکوریار');
+  });
+});

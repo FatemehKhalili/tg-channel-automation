@@ -6,6 +6,7 @@ import type pg from 'pg';
 import { VERTICALS } from '../lib/config.js';
 import type { Logger } from '../lib/log.js';
 import { readCharter, type Charter } from '../lib/scoring.js';
+import { escapeHtml } from '../lib/render.js';
 
 const NEWS = new Set(['official_news', 'deadline']);
 const SLOT_GRACE_MIN = 90;
@@ -58,7 +59,7 @@ export async function runPublisher(opts: {
         where channel_slug=$1 and status='approved' order by decided_at limit $2`, [slug, limit]);
     for (const d of drafts) {
       if (dryRun) { log.info(`would publish draft #${d.id} to ${chat}`); continue; }
-      const msg = await bot.api.sendMessage(chat, withoutSourceLine(d.text), {
+      const msg = await bot.api.sendMessage(chat, withSignature(withoutSourceLine(d.text), charter.signature), {
         parse_mode: 'HTML', link_preview_options: { is_disabled: NEWS.has(d.post_type) },
       });
       const client = await pool.connect();
@@ -81,5 +82,13 @@ export async function runPublisher(opts: {
 /** Published posts carry no source line (client, 2026-12-28); drafts written before that still have one. */
 export function withoutSourceLine(text: string): string {
   return text.split('\n').filter((l) => !/^\s*منبع\s*:/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** An edited draft may have lost the channel's signature: it is added back at the foot. */
+export function withSignature(text: string, signature: string): string {
+  const sig = escapeHtml(signature);
+  // drafts written before a channel got its handle end with the temporary name instead
+  text = text.trimEnd().replace(/\n\n(نهایی‌یار|کنکوریار|تیزهوشیار)$/, '');
+  return text.trimEnd().endsWith(sig) ? text.trimEnd() : `${text.trimEnd()}\n\n${sig}`;
 }
 
