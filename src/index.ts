@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // Command line entry: tsx src/index.ts agent:<name> [--dry-run] [--channel=<name>] [--limit=N] [--now] [--once]
 import 'dotenv/config';
 import { createLogger } from './lib/log.js';
@@ -51,10 +52,10 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
     await runPostClassifier({ pool: getPool(), llm: createLlmFromEnv(), dryRun: args.dryRun, log: createLogger('post-classifier') });
   },
   'fact-extractor': async (args) => {
-    await runFactExtractor({ pool: getPool(), llm: createLlmFromEnv(), dryRun: args.dryRun, log: createLogger('fact-extractor'), limit: args.limit });
+    await runFactExtractor({ pool: getPool(), llm: createLlmFromEnv(), dryRun: args.dryRun, log: createLogger('fact-extractor'), limit: args.limit, only: args.only });
   },
   'channel-writer': async (args) => {
-    await runChannelWriter({ pool: getPool(), llm: createLlmFromEnv(), dryRun: args.dryRun, log: createLogger('channel-writer'), limit: args.limit });
+    await runChannelWriter({ pool: getPool(), llm: createLlmFromEnv(), dryRun: args.dryRun, log: createLogger('channel-writer'), limit: args.limit, only: args.only });
   },
   'review-bot': async (args) => {
     await runReviewBot({ pool: getPool(), token: need('TELEGRAM_BOT_TOKEN'), chatId: need('TELEGRAM_REVIEW_CHAT_ID'), log: createLogger('review-bot'), once: args.once });
@@ -77,7 +78,7 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
   },
 };
 
-interface Args { agent: string; dryRun: boolean; channel?: string; limit?: number; now: boolean; once: boolean; recheck: boolean; sinceDays?: number; noSelect: boolean }
+interface Args { agent: string; dryRun: boolean; channel?: string; limit?: number; now: boolean; once: boolean; recheck: boolean; sinceDays?: number; noSelect: boolean; only?: string[] }
 
 function parseArgs(argv: string[]): Args {
   const cmd = argv.find((a) => a.startsWith('agent:'));
@@ -89,6 +90,8 @@ function parseArgs(argv: string[]): Args {
     agent: cmd.slice('agent:'.length), dryRun: argv.includes('--dry-run'), channel,
     limit: limit ? Number(limit) : undefined, now: argv.includes('--now'), once: argv.includes('--once'), recheck: argv.includes('--recheck'),
     sinceDays: sinceDays ? Number(sinceDays) : undefined, noSelect: argv.includes('--no-select'),
+    // --only=<file>: one permalink per line; extractor and writer take only those posts
+    only: (() => { const f = argv.find((a) => a.startsWith('--only='))?.split('=')[1]; return f ? readFileSync(f, 'utf8').split('\n').map((x) => x.trim()).filter(Boolean) : undefined; })(),
   };
 }
 

@@ -6,6 +6,7 @@ import { copyGate, readWhitelist } from '../lib/copy-gate.js';
 import { readPrompt, type LlmClient } from '../lib/llm.js';
 import type { Logger } from '../lib/log.js';
 import { certaintyProblem, checkFields, readOfficialSources, render, sourceRef, type OfficialSources } from '../lib/render.js';
+import { persianDay } from './fact-extractor.js';
 import { CONTENT_TYPES, verifierSchema, writerSchema, type Fact, type VerifierOutput, type WriterOutput } from '../lib/schemas.js';
 import { readCharter, type Charter } from '../lib/scoring.js';
 import type { Vertical } from '../lib/config.js';
@@ -37,7 +38,7 @@ async function examplesFor(pool: pg.Pool | pg.PoolClient, slug: string, postType
   return rows.map((r) => String(r.text).replace(/<[^>]+>/g, ''));
 }
 
-export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dryRun: boolean; log: Logger; limit?: number }) {
+export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dryRun: boolean; log: Logger; limit?: number; only?: string[] }) {
   const { pool, llm, dryRun, log } = deps;
   const prompt = readPrompt('writer');
   const verifierPrompt = readPrompt('verifier');
@@ -51,8 +52,8 @@ export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dr
   const { rows } = await db.query(
     `select f.id as fact_id, f.facts, f.source_url, f.post_type, f.source_permalink as permalink, f.source_channel as channel, f.vertical
        from tg_facts f left join tg_drafts d on d.fact_id = f.id
-      where d.id is null and jsonb_array_length(f.facts) > 0 and f.source_permalink is not null
-      order by f.created_at limit $1`, [deps.limit ?? 30]);
+      where d.id is null and jsonb_array_length(f.facts) > 0 and f.source_permalink is not null and ($2::text[] is null or f.source_permalink = any($2))
+      order by f.created_at limit $1`, [deps.limit ?? 30, deps.only ?? null]);
   log.info(`start${dryRun ? ' (dry-run)' : ''}: ${rows.length} fact sets without a draft`);
 
   for (const r of rows) {
@@ -87,7 +88,7 @@ export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dr
         }
         // The eight-word gate (section 5) against the source text. Loaded here only for comparison.
         const { rows: srcRows } = await pool.query(
-          `select p.permalink, p.text_raw as text from tg_facts f join tg_source_posts p on p.id = f.source_post_id where f.id = $1`, [job.factId]);
+          `select p.permalink, p.text_raw as text, p.posted_at from tg_facts f join tg_source_posts p on p.id = f.source_post_id where f.id = $1`, [job.factId]);
         const gate = copyGate(`${out.hook} ${out.body} ${out.takeaway}`, srcRows, whitelist);
         gateRuns++;
         if (!gate.pass) {
@@ -100,7 +101,7 @@ export async function runChannelWriter(deps: { pool: pg.Pool; llm: LlmClient; dr
         // shown as a decision, wrong scope or deadline). Two failures leave the draft blocked for a person to see.
         const check = await llm.callJson<VerifierOutput>({
           task: 'verifier', system: verifierPrompt.text, schema: verifierSchema, mode: 'precise',
-          user: `پست منبع:\n${srcRows[0]?.text ?? ''}\n\nپیش‌نویس:\n${out.hook}\n${out.body}\n${out.takeaway}`,
+          user: `تاریخ انتشار پست منبع: ${srcRows[0]?.posted_at ? persianDay(new Date(srcRows[0].posted_at)) : 'نامعلوم'}\n\nپست منبع:\n${srcRows[0]?.text ?? ''}\n\nپیش‌نویس:\n${out.hook}\n${out.body}\n${out.takeaway}`,
         });
         if (!check.faithful) {
           verifierRuns++;

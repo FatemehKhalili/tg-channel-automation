@@ -94,11 +94,15 @@ function anthropicClient(model: string, apiKey: string, baseURL?: string): LlmCl
   });
 }
 
+export const RETRY_WAITS_MS = [20_000, 40_000, 60_000];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 function openAiCompatibleClient(model: string, apiKey: string, baseURL: string): LlmClient {
   // Some free endpoints reject response_format json_schema; then the schema goes into the prompt
   // with json_object mode, and ajv still checks the answer.
   let schemaMode: 'json_schema' | 'json_object' = 'json_schema';
   return withValidation(async (req, retryNote) => {
+    let busyWaits = 0;
     for (;;) {
       const system = schemaMode === 'json_schema' ? req.system
         : `${req.system}\n\nAnswer with one JSON object only, matching this JSON Schema:\n${JSON.stringify(req.schema)}`;
@@ -118,7 +122,14 @@ function openAiCompatibleClient(model: string, apiKey: string, baseURL: string):
         }),
       });
       if (res.status === 400 && schemaMode === 'json_schema') { schemaMode = 'json_object'; continue; }
-      if (res.status === 429) throw new Error(`${req.task}: model API rate limit (429); try again later`);
+      // The free tier answers 429 (per-minute limit) and 503 (busy) often: wait and try again a few
+      // times. A daily quota does not reset within minutes, so that one fails at once.
+      if (res.status === 429 || res.status === 503) {
+        const detail = (await res.text()).slice(0, 600);
+        const daily = /per.?day|PerDay|daily/i.test(detail);
+        if (!daily && busyWaits < RETRY_WAITS_MS.length) { await sleep(RETRY_WAITS_MS[busyWaits++]!); continue; }
+        throw new Error(`${req.task}: model API ${res.status}${daily ? ' daily quota used up' : ' busy'}; try again later`);
+      }
       if (!res.ok) throw new Error(`${req.task}: model API ${res.status} ${(await res.text()).slice(0, 300)}`);
       const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
       const text = body.choices?.[0]?.message?.content ?? '';
