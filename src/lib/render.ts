@@ -69,6 +69,8 @@ export function checkFields(fields: RenderFields, rendered: string, charter: Cha
   if (sentences(fields.takeaway) !== 1) problems.push('takeaway must be one sentence');
   const emoji = countEmoji(`${fields.hook} ${fields.body} ${fields.takeaway}`);
   if (emoji > 2) problems.push(`${emoji} emoji; at most 2`);
+  const all = toAsciiPhone(`${fields.hook} ${fields.body} ${fields.takeaway}`);
+  if (/(?:\+98|0098|\b0)?9\d{9}\b|\b0\d{10}\b/.test(all) || /(?<![\w.])@[A-Za-z][A-Za-z0-9_]{3,}/.test(all)) problems.push('no phone number or Telegram handle in the post');
   const len = visibleLength(rendered);
   if (len > charter.max_chars) problems.push(`rendered post is ${len} characters; the limit is ${charter.max_chars}`);
   return problems;
@@ -89,5 +91,9 @@ export function certaintyProblem(facts: { certainty?: string }[], fields: Render
   if (!hit) return null;
   if (ATTRIBUTION_WORDS.some((w) => fields.hook.includes(w))) return null;
   return `the facts are only statements, but the draft says «${hit}» without naming who said it`;
+}
+
+function toAsciiPhone(s: string): string {
+  return s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/(?<=\d)[\s-](?=\d)/g, '');
 }
 

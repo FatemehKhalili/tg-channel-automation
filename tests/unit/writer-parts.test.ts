@@ -150,3 +150,11 @@ describe('sentence count ignores dots in web addresses', () => {
     expect(p).toEqual([]);
   });
 });
+
+describe('no phone numbers or handles in our posts', () => {
+  it('flags a phone number in Persian digits', async () => {
+    const { checkFields } = await import('../../src/lib/render.js');
+    const p = checkFields({ hook: 'امتحانات از ۷ دی شروع می‌شود', body: 'امتحانات حضوری است. کلاس‌ها دایر است.', takeaway: 'برای جزئیات با ۹۰۹۹۰۷۵۳۰۵ تماس بگیرید.' }, 'x', { max_chars: 600 } as never);
+    expect(p).toContain('no phone number or Telegram handle in the post');
+  });
+});
