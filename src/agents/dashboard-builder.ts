@@ -152,7 +152,7 @@ export async function runDashboardBuilder(opts: { pool: pg.Pool; log: Logger; dr
   const now = opts.now ?? new Date();
   const rows = await collectRows(opts.pool, now);
   const html = renderDashboard(rows, now);
-  const dir = opts.outDir ?? process.env.DASHBOARD_OUTPUT_DIR ?? 'dashboard';
+  const dir = opts.outDir || process.env.DASHBOARD_OUTPUT_DIR || 'dashboard';
   if (opts.dryRun) { for (const r of rows) opts.log.info(`${r.title}: ${r.value}`); return { html }; }
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'index.html'), html);
