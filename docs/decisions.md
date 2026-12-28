@@ -140,7 +140,8 @@ override (TELEGRAM_PUBLISH_CHAT_ID) set, everything goes to the test channel.
   the simple median, side by side.
 - **Backup without pg_dump.** The server has no admin rights and no pg_dump, so `npm run backup` writes every tg_
   table as gzipped JSON, seven days kept, with a restore command. Supabase also takes daily backups.
-- **Dashboard serving.** Section 16 asks for a reverse proxy on the server; without sudo the page is built in
-  `dashboard/` and served once someone with admin rights adds a proxy.
+- **Dashboard serving.** Section 16 asks for a reverse proxy on the server; Caddy does it on port 8080,
+  serving only `/srv/tg-dashboard`. No login, as section 16 says: the server is reached only through WireGuard. Caddy
+  listens on every IPv4 address so it starts even if the network is late after a reboot, and refuses public addresses.
 - **Fourth model call.** Besides classifier, extractor and writer (section 22 says three), a verifier compares
   each draft's meaning with its source. It stopped a headline that said the opposite of its source in testing.

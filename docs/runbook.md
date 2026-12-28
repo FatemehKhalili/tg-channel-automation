@@ -123,7 +123,18 @@
 3. Caddy باید بتواند پوشه را بخواند: `chmod o+x $HOME $HOME/tg-channel-automation && chmod -R o+rX $HOME/tg-channel-automation/dashboard`
 4. `sudo systemctl reload caddy`. بعد آدرس را در مرورگر باز کنید.
 
-**سرور فعلی (فقط WireGuard، بدون دامنه):** فایل `deploy/dashboard/Caddyfile.wireguard` فقط روی `10.247.250.1:8080` گوش می‌دهد و پوشهٔ `/srv/tg-dashboard` را سرو می‌کند. در `.env` هم `DASHBOARD_OUTPUT_DIR=/srv/tg-dashboard` است، پس پوشهٔ خانه بسته می‌ماند. برگرداندن: `sudo systemctl disable --now caddy`.
+**سرور فعلی (فقط WireGuard، بدون دامنه):** آدرس سرور `10.247.15.10` است و داشبورد روی `http://10.247.15.10:8080` باز می‌شود. تنظیماتش `deploy/dashboard/Caddyfile.wireguard` است و فقط پوشهٔ `/srv/tg-dashboard` را نشان می‌دهد، پس پوشهٔ خانه، `.env` و لاگ‌ها بسته می‌مانند.
+
+1. پوشه: `sudo mkdir -p /srv/tg-dashboard && sudo chown khalili: /srv/tg-dashboard && sudo chmod 755 /srv/tg-dashboard`
+2. مسیر در `.env`: `cd ~/tg-channel-automation && sed -i -e '/^DASHBOARD_OUTPUT_DIR=/d' -e '$a\' .env && echo 'DASHBOARD_OUTPUT_DIR=/srv/tg-dashboard' >> .env`
+3. نسخهٔ اول: `npm run --silent agent:dashboard && chmod 644 /srv/tg-dashboard/index.html`
+4. نصب: `sudo apt update && sudo apt install -y caddy`
+5. تنظیمات: `sudo cp ~/tg-channel-automation/deploy/dashboard/Caddyfile.wireguard /etc/caddy/Caddyfile && sudo systemctl reload caddy`
+6. بررسی: `curl` روی `http://10.247.15.10:8080/` باید 200 و روی `http://10.247.15.10:8080/.env` باید 404 بدهد. `systemctl is-enabled caddy` باید `enabled` باشد.
+
+- **بعد از ری‌استارت:** Caddy خودش بالا می‌آید. روی همهٔ آدرس‌های IPv4 سرور گوش می‌دهد و نه فقط `10.247.15.10`، تا اگر شبکه دیر آماده شد یا آدرس عوض شد هم بالا بیاید. درخواست‌هایی که از IP عمومی برسند رد می‌شوند.
+- **اگر صفحه روی سرور باز می‌شود ولی از دستگاه وصل به WireGuard نه:** دستگاه‌ها مستقیم به `10.247.15.10` نمی‌رسند. مدیر سرور باید پورت TCP 8080 را، فقط داخل WireGuard، به `10.247.15.10:8080` فوروارد کند، یا مسیر و فایروال همین آدرس را باز کند.
+- **برگرداندن:** `sudo systemctl disable caddy && sudo caddy stop`. این روش سیگنال نمی‌فرستد، چون روی این سرور `kill` بسته بوده است.
 
 **رمز:** سند گفته داشبورد لاگین ندارد. تا وقتی صفحه فقط از WireGuard یا شبکهٔ داخلی باز است، رمز لازم نیست. اگر از اینترنت باز شد، بخش `basic_auth` در Caddyfile را فعال کنید. هش رمز را روی خود سرور با `caddy hash-password` بسازید. رمز در فایل، مخزن یا چت نمی‌آید. این تصمیم را در docs/decisions.md هم بنویسید.
 

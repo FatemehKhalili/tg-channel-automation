@@ -1,17 +1,21 @@
-# Dashboard for the current server: reachable only on its WireGuard address, plain HTTP on port 8080.
-# Caddy serves only /srv/tg-dashboard (where dashboard-builder writes when DASHBOARD_OUTPUT_DIR points there),
-# so nothing of the project folder, .env, logs or backups is reachable. Install steps: docs/runbook.md.
+# Dashboard for the current server (10.247.15.10 on eth0, reached through WireGuard): plain HTTP on port 8080.
+# It listens on every IPv4 address instead of naming 10.247.15.10, so it also starts after a reboot when eth0
+# gets its address late or a new one. Visitors with a public address are refused.
+# Caddy serves only /srv/tg-dashboard (DASHBOARD_OUTPUT_DIR in .env), so the home folder, .env, logs and
+# backups are not reachable. Install steps: docs/runbook.md.
 {
-	auto_https off
+    auto_https off
 }
 
-http://10.247.250.1:8080 {
-	bind 10.247.250.1
-	root * /srv/tg-dashboard
-	file_server
-	header {
-		Cache-Control "no-cache"
-		X-Robots-Tag "noindex, nofollow"
-		-Server
-	}
+http://:8080 {
+    bind 0.0.0.0
+    @outside not remote_ip private_ranges
+    abort @outside
+    root * /srv/tg-dashboard
+    file_server
+    header {
+        Cache-Control "no-cache"
+        X-Robots-Tag "noindex, nofollow"
+        -Server
+    }
 }
