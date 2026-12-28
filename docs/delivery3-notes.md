@@ -31,3 +31,19 @@
 
 - همان شش پست و چند پست تازه را دوباره بنویسید. این اجرا قبل از تمام شدن متوقف شد.
 - اثر بازبینی دوم را روی پست ۱۳۷۸ ببینید.
+
+## Step 2: manual check of extracted facts (2026-12-28)
+
+20 posts from the first automatic selection (status selected), extracted read-only (nothing written).
+
+- 13 clean: facts, negations, speaker and scope right.
+- 4 had relative dates ("فردا") that would be wrong on the day our post is read: 189007, 189076, 189232, 1460.
+- 2 had invented fields: scope "سراسر کشور" on an institute's study plan (1440), compiler named as who (1440).
+- 1 vacuous fact from a post that only says "click for the date" (sampadtest/3305).
+- 1 dropped the minister's own caveat that pollution or cold may force online classes (1436).
+
+Fix: the extractor gets the publication day (Persian calendar, Tehran) and turns امروز/فردا into the day and date;
+scope only when the text says it; no who for compilers; no facts from posts that send the reader to a link or phone;
+caveats kept as their own fact. Rerun on the 7: 6 fixed. Left: 1460 got scope "سراسر کشور" on a provincial fact.
+
+Seen in passing: the selection includes posts from 25 آذر (two weeks old), e.g. sampadtest/3305 and konkoorex/4435.

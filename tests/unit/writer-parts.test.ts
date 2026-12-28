@@ -158,3 +158,10 @@ describe('no phone numbers or handles in our posts', () => {
     expect(p).toContain('no phone number or Telegram handle in the post');
   });
 });
+
+describe('extractor gets the publication day', () => {
+  it('formats the day in the Persian calendar, Tehran time', async () => {
+    const { extractorMessage } = await import('../../src/agents/fact-extractor.js');
+    expect(extractorMessage('official_news', new Date('2026-12-27T21:00:00Z'), 'متن')).toContain('تاریخ انتشار: دوشنبه ۷ دی ۱۴۰۵');
+  });
+});

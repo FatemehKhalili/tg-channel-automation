@@ -11,7 +11,7 @@ export async function runFactExtractor(deps: { pool: pg.Pool; llm: LlmClient; dr
   const { pool, llm, dryRun, log } = deps;
   const prompt = readPrompt('fact-extractor');
   const { rows } = await pool.query(
-    `select p.id, p.permalink, p.text_raw, p.post_type, p.channel, s.vertical from tg_source_posts p join tg_sources s on s.channel = p.channel
+    `select p.id, p.permalink, p.text_raw, p.post_type, p.posted_at, p.channel, s.vertical from tg_source_posts p join tg_sources s on s.channel = p.channel
        left join tg_facts f on f.source_post_id = p.id
       where p.status = 'selected' and f.id is null
       order by p.posted_at desc limit $1`, [deps.limit ?? 30]);
@@ -20,7 +20,7 @@ export async function runFactExtractor(deps: { pool: pg.Pool; llm: LlmClient; dr
   for (const r of rows) {
     try {
       const out = await llm.callJson<FactsOutput>({
-        task: 'fact-extractor', system: prompt.text, user: `نوع پست: ${r.post_type ?? 'official_news'}\n\n${r.text_raw ?? ''}`, schema: factsSchema, mode: 'precise',
+        task: 'fact-extractor', system: prompt.text, user: extractorMessage(r.post_type, r.posted_at, r.text_raw), schema: factsSchema, mode: 'precise',
       });
       const facts = out.facts.filter((f) => f.what.trim());
       for (const f of facts) {
@@ -43,3 +43,16 @@ export async function runFactExtractor(deps: { pool: pg.Pool; llm: LlmClient; dr
   log.info(`end: with_facts=${withFacts} empty=${empty} failed=${failed}`);
   return { withFacts, empty, failed };
 }
+
+/** Publication day in the Persian calendar, Tehran time, e.g. «یکشنبه ۶ دی ۱۴۰۵». */
+export function persianDay(d: Date): string {
+  const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(d);
+  const get = (t: string) => parts.find((x) => x.type === t)?.value ?? '';
+  return `${get('weekday')} ${get('day')} ${get('month')} ${get('year')}`;
+}
+
+export function extractorMessage(type: string | null, postedAt: Date | string | null, text: string | null): string {
+  const day = postedAt ? `\nتاریخ انتشار: ${persianDay(new Date(postedAt))}` : '';
+  return `نوع پست: ${type ?? 'official_news'}${day}\n\n${text ?? ''}`;
+}
+
