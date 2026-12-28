@@ -117,25 +117,26 @@
 3. اگر سرور فقط از WireGuard در دسترس است، مثل سرور فعلی، داشبورد فقط برای کسانی باز می‌شود که به WireGuard وصل‌اند، مگر اینکه مدیر سرور پورتی را بیرون باز کند.
 
 **نصب، با sudo (بدون git و nano):**
-1. `sudo apt install -y caddy`
+1. `sudo apt install -y caddy </dev/null`
 2. فایل نمونه را با جای‌گذاری دو مقدار کپی کنید. مقدار اول یکی از این دو است: دامنه، یا `:8080` اگر دامنه ندارید.
    `sed -e "s#DASHBOARD_HOST#dashboard.example.com#" -e "s#DASHBOARD_DIR#$HOME/tg-channel-automation/dashboard#" ~/tg-channel-automation/deploy/dashboard/Caddyfile | sudo tee /etc/caddy/Caddyfile`
 3. Caddy باید بتواند پوشه را بخواند: `chmod o+x $HOME $HOME/tg-channel-automation && chmod -R o+rX $HOME/tg-channel-automation/dashboard`
-4. `sudo systemctl reload caddy`. بعد آدرس را در مرورگر باز کنید.
+4. `sudo systemctl --no-ask-password reload-or-restart caddy </dev/null`. بعد آدرس را در مرورگر باز کنید.
 
 **سرور فعلی (فقط WireGuard، بدون دامنه):** آدرس سرور `10.247.15.10` است و داشبورد روی `http://10.247.15.10:8080` باز می‌شود. تنظیماتش `deploy/dashboard/Caddyfile.wireguard` است و فقط پوشهٔ `/srv/tg-dashboard` را نشان می‌دهد، پس پوشهٔ خانه، `.env` و لاگ‌ها بسته می‌مانند.
 
 1. پوشه: `sudo mkdir -p /srv/tg-dashboard && sudo chown khalili: /srv/tg-dashboard && sudo chmod 755 /srv/tg-dashboard`
 2. مسیر در `.env`: `cd ~/tg-channel-automation && sed -i -e '/^DASHBOARD_OUTPUT_DIR=/d' -e '$a\' .env && echo 'DASHBOARD_OUTPUT_DIR=/srv/tg-dashboard' >> .env`
 3. نسخهٔ اول: `npm run --silent agent:dashboard && chmod 644 /srv/tg-dashboard/index.html`
-4. نصب: `sudo apt update && sudo apt install -y caddy`
-5. تنظیمات: `sudo cp ~/tg-channel-automation/deploy/dashboard/Caddyfile.wireguard /etc/caddy/Caddyfile && sudo systemctl reload caddy`
-   - **اگر `apt` به مخزن اوبونتو نمی‌رسد:** به‌جای مرحله‌های ۴ و ۵، `sudo bash ~/tg-channel-automation/deploy/server/install-dashboard-proxy.sh`. بستهٔ رسمی Caddy را از GitHub می‌گیرد، checksum را چک می‌کند، تنظیمات را می‌گذارد و سرویس را با کاربر محدود `caddy` روشن می‌کند. اجرای دوباره امن است.
-6. بررسی: `curl` روی `http://10.247.15.10:8080/` باید 200 و روی `http://10.247.15.10:8080/.env` باید 404 بدهد. `systemctl is-enabled caddy` باید `enabled` باشد.
+4. نصب: `sudo apt update </dev/null && sudo apt install -y caddy </dev/null`
+5. تنظیمات: `sudo cp ~/tg-channel-automation/deploy/dashboard/Caddyfile.wireguard /etc/caddy/Caddyfile && sudo systemctl --no-ask-password reload-or-restart caddy </dev/null`
+6. بررسی: `curl` روی `http://10.247.15.10:8080/` باید 200 و روی `http://10.247.15.10:8080/.env` باید 404 بدهد. `systemctl is-active caddy` باید `active` و `systemctl is-enabled caddy` باید `enabled` باشد.
 
-- **بعد از ری‌استارت:** Caddy خودش بالا می‌آید. روی همهٔ آدرس‌های IPv4 سرور گوش می‌دهد و نه فقط `10.247.15.10`، تا اگر شبکه دیر آماده شد یا آدرس عوض شد هم بالا بیاید. درخواست‌هایی که از IP عمومی برسند رد می‌شوند.
+- **بعد از ری‌استارت:** Caddy خودش بالا می‌آید. روی همهٔ آدرس‌های سرور گوش می‌دهد و نه فقط `10.247.15.10`، تا اگر شبکه دیر آماده شد یا آدرس عوض شد هم بالا بیاید. درخواست‌هایی که از IP عمومی برسند رد می‌شوند.
 - **اگر صفحه روی سرور باز می‌شود ولی از دستگاه وصل به WireGuard نه:** دستگاه‌ها مستقیم به `10.247.15.10` نمی‌رسند. مدیر سرور باید پورت TCP 8080 را، فقط داخل WireGuard، به `10.247.15.10:8080` فوروارد کند، یا مسیر و فایروال همین آدرس را باز کند.
-- **برگرداندن:** `sudo systemctl disable caddy && sudo caddy stop`. این روش سیگنال نمی‌فرستد، چون روی این سرور `kill` بسته بوده است.
+- **چرا `</dev/null` و `--no-ask-password`:** این سرور فرستادن سیگنال را حتی با sudo نمی‌گذارد («Permission denied»). `systemctl start` در ترمینال یک برنامهٔ کمکی به نام `systemd-tty-ask-password-agent` باز می‌کند و در پایان با سیگنال می‌بنددش. این‌جا بسته نمی‌شود و دستور می‌ماند. `apt` هم از همین راه گیر می‌کند. وقتی ورودی ترمینال نباشد، آن برنامه اصلاً باز نمی‌شود.
+- **اگر `apt` گیر کرد و `dpkg -l caddy` حالت `iF` داشت:** تب گیرکرده را ببندید و `sudo dpkg --configure -a </dev/null` را بزنید. اگر گفت قفل دست برنامهٔ دیگری است، بعد از ری‌استارت سرور دوباره بزنید. حالت درست `ii` است.
+- **برگرداندن:** `sudo systemctl --no-ask-password disable caddy </dev/null && sudo caddy stop`. این روش سیگنال نمی‌فرستد، چون روی این سرور `kill` بسته بوده است.
 
 **رمز:** سند گفته داشبورد لاگین ندارد. تا وقتی صفحه فقط از WireGuard یا شبکهٔ داخلی باز است، رمز لازم نیست. اگر از اینترنت باز شد، بخش `basic_auth` در Caddyfile را فعال کنید. هش رمز را روی خود سرور با `caddy hash-password` بسازید. رمز در فایل، مخزن یا چت نمی‌آید. این تصمیم را در docs/decisions.md هم بنویسید.
 

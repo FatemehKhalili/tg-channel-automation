@@ -142,6 +142,6 @@ override (TELEGRAM_PUBLISH_CHAT_ID) set, everything goes to the test channel.
   table as gzipped JSON, seven days kept, with a restore command. Supabase also takes daily backups.
 - **Dashboard serving.** Section 16 asks for a reverse proxy on the server; Caddy does it on port 8080,
   serving only `/srv/tg-dashboard`. No login, as section 16 says: the server is reached only through WireGuard. Caddy
-  listens on every IPv4 address so it starts even if the network is late after a reboot, and refuses public addresses.
+  listens on every address so it starts even if the network is late after a reboot, and refuses public addresses.
 - **Fourth model call.** Besides classifier, extractor and writer (section 22 says three), a verifier compares
   each draft's meaning with its source. It stopped a headline that said the opposite of its source in testing.
