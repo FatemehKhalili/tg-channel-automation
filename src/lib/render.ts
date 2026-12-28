@@ -38,6 +38,11 @@ export function sourceRef(officialUrl: string | null, permalink: string, channel
   return { url: permalink, name: `@${channel}` };
 }
 
+const MONTHS = 'فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|دی|بهمن|اسفند';
+const ORDINAL = '(?:بیست|سی)[\\s\u200c]*و[\\s\u200c]*(?:یکم|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم)|یکم|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم|یازدهم|دوازدهم|سیزدهم|چهاردهم|پانزدهم|شانزدهم|هفدهم|هجدهم|نوزدهم|بیستم|سی[\u200c]?ام';
+/** A date or year spelled in words (بیست‌وششم دی، هزار و چهارصد و پنج). */
+export const SPELLED_NUMBER = new RegExp(`(?:${ORDINAL})[\\s\u200c]+(?:${MONTHS})(?![\\p{L}])|هزار[\\s\u200c]+و[\\s\u200c]+(?:سیصد|چهارصد)`, 'u');
+
 export interface RenderFields { hook: string; body: string; takeaway: string }
 
 export function render(fields: RenderFields, charter: Charter, source: SourceRef | null): string {
@@ -46,7 +51,7 @@ export function render(fields: RenderFields, charter: Charter, source: SourceRef
     switch (section) {
       case 'hook': parts.push(`<b>${escapeHtml(fields.hook.trim().replace(/[.。]+$/, ''))}</b>`); break;
       case 'body': parts.push(escapeHtml(fields.body.trim())); break;
-      case 'takeaway': parts.push(escapeHtml(fields.takeaway.trim())); break;
+      case 'takeaway': if (fields.takeaway.trim()) parts.push(escapeHtml(fields.takeaway.trim())); break;
       case 'source': if (source) parts.push(`منبع: <a href="${escapeHtml(source.url)}">${escapeHtml(source.name)}</a>`); break;
       case 'signature': parts.push(escapeHtml(charter.signature)); break;
       default: throw new Error(`charter ${charter.slug}: unknown layout section "${section}"`);
@@ -66,7 +71,9 @@ export function checkFields(fields: RenderFields, rendered: string, charter: Cha
   if (sentences(fields.hook) !== 1) problems.push('hook must be one sentence');
   const b = sentences(fields.body);
   if (b < 2 || b > 4) problems.push(`body has ${b} sentences; it must have 2 to 4`);
-  if (sentences(fields.takeaway) !== 1) problems.push('takeaway must be one sentence');
+  // takeaway is optional (client, 2026-12-28): empty, or one sentence
+  if (fields.takeaway.trim() && sentences(fields.takeaway) !== 1) problems.push('takeaway must be empty or one sentence');
+  if (SPELLED_NUMBER.test(`${fields.hook} ${fields.body} ${fields.takeaway}`)) problems.push('write dates and numbers with Persian digits (۲۶ دی), not in words');
   const emoji = countEmoji(`${fields.hook} ${fields.body} ${fields.takeaway}`);
   if (emoji > 2) problems.push(`${emoji} emoji; at most 2`);
   const all = toAsciiPhone(`${fields.hook} ${fields.body} ${fields.takeaway}`);

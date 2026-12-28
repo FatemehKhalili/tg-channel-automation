@@ -108,3 +108,14 @@ update tg_sources set active = false where channel in
 
 برای خاموش کردن، فایل `secrets/tg-user.session` را پاک کنید. نشست را از داخل تلگرام هم می‌شود بست: Settings ← Devices.
 
+
+## نوشتن، تأیید و انتشار روی سرور
+
+- **نوشتن:** `run-pipeline.sh` بعد از انتخاب روزانهٔ ۰۷:۴۵، استخراج نکته‌ها (فقط پست‌های ۷ روز اخیر) و نویسنده را اجرا می‌کند. کارت‌ها چند دقیقه بعد به گروه تأیید می‌روند.
+- **ربات تأیید:** `deploy/server/run-review-bot.sh`، هر ۵ دقیقه از cron. اگر ربات در حال اجراست کاری نمی‌کند؛ اگر افتاده باشد دوباره روشنش می‌کند. لاگ: `logs/cron-review-bot.log`. ربات فقط باید یک‌جا روشن باشد.
+- **انتشار:** `deploy/server/run-publisher.sh`، هر ۱۵ دقیقه از cron. در هر ساعت منشور، از هر کانال یک پست تأییدشده. لاگ: `logs/cron-publisher.log`.
+  - با `TELEGRAM_PUBLISH_CHAT_ID` در `.env` همه‌چیز به کانال تست می‌رود.
+  - کانال‌های واقعی فقط با `PUBLISH_TO_REAL_CHANNELS=yes` در `.env` باز می‌شوند.
+- خط‌های cron:
+  `(crontab -l 2>/dev/null; echo '*/5 * * * * bash $HOME/tg-channel-automation/deploy/server/run-review-bot.sh'; echo '*/15 * * * * bash $HOME/tg-channel-automation/deploy/server/run-publisher.sh') | crontab -`
+- `.env` سرور این سه را لازم دارد: `TELEGRAM_BOT_TOKEN`، `TELEGRAM_REVIEW_CHAT_ID`، `TELEGRAM_PUBLISH_CHAT_ID`.

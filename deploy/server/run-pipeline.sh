@@ -3,7 +3,8 @@
 # cron calls this every hour at minute 15 UTC, which is minute 45 in Tehran:
 #   02:45, 08:45, 14:45, 20:45 Tehran  -> post-filter, then scorer without selection (15 minutes after each read)
 #   07:45 Tehran                       -> post-classifier (model, once a day), then scorer with the day's selection
-# Writing, review and publishing are not run here.
+#   after the daily selection -> fact-extractor and channel-writer: drafts for the review group
+# Review (run-review-bot.sh) and publishing (run-publisher.sh) have their own cron lines.
 # bash run-pipeline.sh --now-filter | --now-daily runs one part at once, whatever the hour.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -34,4 +35,7 @@ else
   # if the model fails (free limit reached, network), the scorer still runs on the rule types
   npm run --silent agent:classifier >> "$LOG" 2>&1 || echo "post-classifier failed, scoring with rule types" >> "$LOG"
   npm run --silent agent:scorer >> "$LOG" 2>&1
+  # drafts for the day's selection; posts older than 7 days are left alone
+  npm run --silent agent:fact-extractor -- --since-days=7 >> "$LOG" 2>&1 || echo "fact-extractor failed" >> "$LOG"
+  npm run --silent agent:channel-writer >> "$LOG" 2>&1 || echo "channel-writer failed" >> "$LOG"
 fi

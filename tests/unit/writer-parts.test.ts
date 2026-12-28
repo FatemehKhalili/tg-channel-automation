@@ -203,3 +203,22 @@ describe('temporary signature replaced', () => {
     expect(withSignature('متن.\n\nکنکوریار', 'کنکوریار')).toBe('متن.\n\nکنکوریار');
   });
 });
+
+describe('optional takeaway and digits for dates', () => {
+  it('accepts an empty takeaway and leaves it out of the post', async () => {
+    const { checkFields, render } = await import('../../src/lib/render.js');
+    const { readCharter } = await import('../../src/lib/scoring.js');
+    const ch = readCharter('tizhooshan');
+    const f = { hook: 'امتحانات هماهنگ از ۲۶ دی', body: 'آزمون‌های هماهنگ بزرگسالان از ۲۶ دی برگزار می‌شود. این آزمون‌ها تا ۸ بهمن ادامه دارد.', takeaway: '' };
+    const html = render(f, ch, null);
+    expect(checkFields(f, html, ch)).toEqual([]);
+    expect(html.split('\n\n')).toHaveLength(3);
+  });
+  it('flags dates spelled in words', async () => {
+    const { SPELLED_NUMBER } = await import('../../src/lib/render.js');
+    expect(SPELLED_NUMBER.test('از بیست‌وششم دی تا هشتم بهمن')).toBe(true);
+    expect(SPELLED_NUMBER.test('سال هزار و چهارصد و پنج')).toBe(true);
+    expect(SPELLED_NUMBER.test('از ۲۶ دی تا ۸ بهمن، پایهٔ دوازدهم')).toBe(false);
+    expect(SPELLED_NUMBER.test('نوبت دوم امتحانات')).toBe(false);
+  });
+});

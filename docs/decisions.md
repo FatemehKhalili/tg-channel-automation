@@ -113,3 +113,13 @@ with the bot as admin (checked read-only: administrator, can_post_messages). Its
 the handle as signature. nahaei and konkoor stay on placeholders. Nothing goes to a real channel until Fatima
 says so: the publisher skips real channels unless PUBLISH_TO_REAL_CHANNELS=yes, and with the test-channel
 override (TELEGRAM_PUBLISH_CHAT_ID) set, everything goes to the test channel.
+
+## 2026-12-28: takeaway optional, dates in digits, brand signatures
+
+- takeaway (section 10 asks for it in every draft) is now optional: only a concrete action the reader must take,
+  such as a deadline, not already in the body. Otherwise it is "" and the post has no last line. Fatima removed it
+  herself in her edit and asked why it was there.
+- Dates and numbers are written with Persian digits and short (۲۶ دی تا ۸ بهمن). A draft with a date or year
+  spelled in words is sent back (code check), so spelling numbers out is no way round the copy gate.
+- Signatures until their channels exist: «نخبگان جوان | نهایی», «نخبگان جوان | کنکور»; tizhooshan uses its handle.
+  The publisher swaps the old temporary names (نهایی‌یار، کنکوریار، تیزهوشیار) in drafts written before this.

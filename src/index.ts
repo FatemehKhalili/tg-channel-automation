@@ -52,7 +52,7 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
     await runPostClassifier({ pool: getPool(), llm: createLlmFromEnv(), dryRun: args.dryRun, log: createLogger('post-classifier') });
   },
   'fact-extractor': async (args) => {
-    await runFactExtractor({ pool: getPool(), llm: createLlmFromEnv(), dryRun: args.dryRun, log: createLogger('fact-extractor'), limit: args.limit, only: args.only });
+    await runFactExtractor({ pool: getPool(), llm: createLlmFromEnv(), dryRun: args.dryRun, log: createLogger('fact-extractor'), limit: args.limit, only: args.only, sinceDays: args.sinceDays });
   },
   'channel-writer': async (args) => {
     await runChannelWriter({ pool: getPool(), llm: createLlmFromEnv(), dryRun: args.dryRun, log: createLogger('channel-writer'), limit: args.limit, only: args.only });

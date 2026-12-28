@@ -7,14 +7,15 @@ import { factsSchema, type FactsOutput } from '../lib/schemas.js';
 
 const MAX_FACT_WORDS = 15;
 
-export async function runFactExtractor(deps: { pool: pg.Pool; llm: LlmClient; dryRun: boolean; log: Logger; limit?: number; only?: string[] }) {
+export async function runFactExtractor(deps: { pool: pg.Pool; llm: LlmClient; dryRun: boolean; log: Logger; limit?: number; only?: string[]; sinceDays?: number }) {
   const { pool, llm, dryRun, log } = deps;
   const prompt = readPrompt('fact-extractor');
   const { rows } = await pool.query(
     `select p.id, p.permalink, p.text_raw, p.post_type, p.posted_at, p.channel, s.vertical from tg_source_posts p join tg_sources s on s.channel = p.channel
        left join tg_facts f on f.source_post_id = p.id
       where p.status = 'selected' and f.id is null and ($2::text[] is null or p.permalink = any($2))
-      order by p.posted_at desc limit $1`, [deps.limit ?? 30, deps.only ?? null]);
+        and ($3::int is null or p.posted_at > now() - make_interval(days => $3))
+      order by p.posted_at desc limit $1`, [deps.limit ?? 30, deps.only ?? null, deps.sinceDays ?? null]);
   log.info(`start${dryRun ? ' (dry-run)' : ''}: ${rows.length} selected posts`);
   let withFacts = 0; let empty = 0; let failed = 0;
   for (const r of rows) {
