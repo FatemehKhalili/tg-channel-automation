@@ -6,3 +6,4 @@ logs/
 labels/
 secrets/
 *.session
+dashboard/

@@ -31,6 +31,11 @@ echo "=== $(date -u +%FT%TZ) $part" >> "$LOG"
 if [ "$part" = filter ]; then
   npm run --silent agent:filter >> "$LOG" 2>&1
   npm run --silent agent:scorer -- --no-select >> "$LOG" 2>&1
+  # views at 24 and 72 hours, twice a day; then the day's dashboard (section 16)
+  case "$(TZ=Asia/Tehran date +%H)" in
+    08|20) npm run --silent agent:metrics >> "$LOG" 2>&1 || echo "metrics-collector failed" >> "$LOG"
+           npm run --silent agent:dashboard >> "$LOG" 2>&1 || echo "dashboard-builder failed" >> "$LOG" ;;
+  esac
 else
   # if the model fails (free limit reached, network), the scorer still runs on the rule types
   npm run --silent agent:classifier >> "$LOG" 2>&1 || echo "post-classifier failed, scoring with rule types" >> "$LOG"

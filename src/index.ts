@@ -14,6 +14,7 @@ import { runReviewBot } from './agents/review-bot.js';
 import { runPublisher } from './agents/publisher.js';
 import { runMetricsCollector } from './agents/metrics-collector.js';
 import { runReachPredictor } from './agents/reach-predictor.js';
+import { runDashboardBuilder } from './agents/dashboard-builder.js';
 import { createLlmFromEnv } from './lib/llm.js';
 
 function need(name: string): string {
@@ -67,6 +68,9 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
       pool: getPool(), token: need('TELEGRAM_BOT_TOKEN'), log: createLogger('publisher'), dryRun: args.dryRun,
       now: args.now, overrideChat: process.env.TELEGRAM_PUBLISH_CHAT_ID || undefined,
     });
+  },
+  'dashboard-builder': async (args) => {
+    await runDashboardBuilder({ pool: getPool(), log: createLogger('dashboard-builder'), dryRun: args.dryRun });
   },
   'reach-predictor': async (args) => {
     await runReachPredictor({ pool: getPool(), log: createLogger('reach-predictor'), dryRun: args.dryRun });
