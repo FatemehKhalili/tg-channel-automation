@@ -89,6 +89,9 @@ export async function runMetricsCollector(opts: {
       for (const m of marks) {
         if (dryRun) { log.info(`would store post #${p.id} views_${m}h=${views} (age ${age.toFixed(1)}h)`); continue; }
         await pool.query(`update tg_posts set views_${m}h=$2, views_${m}h_at=$3 where id=$1 and views_${m}h is null`, [p.id, views, now.toISOString()]);
+        // the 24-hour reading is the "actual" that each prediction for this draft is measured against
+        if (m === 24) await pool.query(
+          `update tg_predictions set post_id = $1, actual = $2 where draft_id = (select draft_id from tg_posts where id = $1)`, [p.id, views]);
       }
       stored++;
     } catch (err) { skipped++; log.warn(`post #${p.id}: ${String(err)}`); }

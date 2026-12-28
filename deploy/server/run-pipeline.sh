@@ -38,4 +38,5 @@ else
   # drafts for the day's selection; posts older than 7 days are left alone
   npm run --silent agent:fact-extractor -- --since-days=7 >> "$LOG" 2>&1 || echo "fact-extractor failed" >> "$LOG"
   npm run --silent agent:channel-writer >> "$LOG" 2>&1 || echo "channel-writer failed" >> "$LOG"
+  npm run --silent agent:predictor >> "$LOG" 2>&1 || echo "reach-predictor failed" >> "$LOG"
 fi

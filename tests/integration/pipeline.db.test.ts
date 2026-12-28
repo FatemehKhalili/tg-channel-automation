@@ -94,7 +94,8 @@ describe.skipIf(!url)('scorer, fact-extractor and writer on a real Postgres', ()
     }
     const { rows } = await pool.query(`select status, rendered, prompt_version from tg_drafts order by id`);
     expect(rows.map((r) => r.status)).toEqual(['pending', 'blocked']);
-    expect(rows[0].rendered).toContain('منبع: <a href="https://sanjesh.org/n/1">سازمان سنجش</a>');
+    // published posts carry no source line (client, 2026-12-28); the source stays in tg_facts
+    expect(rows[0].rendered).not.toContain('منبع:');
     expect(rows[0].prompt_version).toMatch(/^writer@[0-9a-f]{8}$/);
   });
 

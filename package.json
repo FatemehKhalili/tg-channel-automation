@@ -23,6 +23,7 @@
     "agent:review-bot": "tsx src/index.ts agent:review-bot",
     "agent:publisher": "tsx src/index.ts agent:publisher",
     "agent:metrics": "tsx src/index.ts agent:metrics-collector",
+    "agent:predictor": "tsx src/index.ts agent:reach-predictor",
     "model:check": "tsx src/tools/model-check.ts",
     "drafts:withdraw": "tsx src/tools/withdraw-drafts.ts",
     "agent:user-reader": "tsx src/index.ts agent:user-reader",

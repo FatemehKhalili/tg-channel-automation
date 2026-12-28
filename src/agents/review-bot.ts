@@ -24,7 +24,7 @@ export function cardText(d: CardRow): string {
   const warn = d.confidence !== null && Number(d.confidence) < LOW_CONFIDENCE ? '⚠️ اطمینان پایین · ' : '';
   return [
     `پیش‌نویس ${fa(d.id)} · کانال ${CHANNEL_NAMES[d.channel_slug] ?? d.channel_slug} · نوع ${escapeHtml(d.post_type)}`,
-    `${warn}پیش‌بینی بازدید: ${d.predicted_views === null ? '—' : fa(d.predicted_views.toLocaleString('en-US')).replace(/,/g, '٬')} · اطمینان مدل: ${conf}`,
+    `${warn}پیش‌بینی بازدید: ${d.predicted_views === null ? 'داده کافی نیست' : fa(d.predicted_views.toLocaleString('en-US')).replace(/,/g, '٬')} · اطمینان مدل: ${conf}`,
     `منبع: ${escapeHtml(d.permalink.replace(/^https?:\/\//, ''))}`,
     RULE, d.rendered, RULE,
   ].join('\n');
@@ -47,7 +47,10 @@ export async function postNewCards(pool: pg.Pool, bot: Bot, chatId: string, log:
   const { rows } = await pool.query<CardRow>(
     `select d.id, d.channel_slug, d.post_type, d.confidence, d.predicted_views, d.rendered, p.permalink
        from tg_drafts d join tg_facts f on f.id = d.fact_id join tg_source_posts p on p.id = f.source_post_id
-      where d.status='pending' and d.review_message_id is null order by d.created_at`);
+      where d.status='pending' and d.review_message_id is null
+        -- wait for the reach predictor (it runs right after the writer), at most ten minutes
+        and (exists (select 1 from tg_predictions x where x.draft_id = d.id) or d.created_at < now() - interval '10 minutes')
+      order by d.created_at`);
   for (const d of rows) {
     const msg = await bot.api.sendMessage(chatId, cardText({ ...d, id: Number(d.id) }), {
       parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: keyboard(Number(d.id)),
