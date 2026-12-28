@@ -130,6 +130,7 @@
 3. نسخهٔ اول: `npm run --silent agent:dashboard && chmod 644 /srv/tg-dashboard/index.html`
 4. نصب: `sudo apt update && sudo apt install -y caddy`
 5. تنظیمات: `sudo cp ~/tg-channel-automation/deploy/dashboard/Caddyfile.wireguard /etc/caddy/Caddyfile && sudo systemctl reload caddy`
+   - **اگر `apt` به مخزن اوبونتو نمی‌رسد:** به‌جای مرحله‌های ۴ و ۵، `sudo bash ~/tg-channel-automation/deploy/server/install-dashboard-proxy.sh`. بستهٔ رسمی Caddy را از GitHub می‌گیرد، checksum را چک می‌کند، تنظیمات را می‌گذارد و سرویس را با کاربر محدود `caddy` روشن می‌کند. اجرای دوباره امن است.
 6. بررسی: `curl` روی `http://10.247.15.10:8080/` باید 200 و روی `http://10.247.15.10:8080/.env` باید 404 بدهد. `systemctl is-enabled caddy` باید `enabled` باشد.
 
 - **بعد از ری‌استارت:** Caddy خودش بالا می‌آید. روی همهٔ آدرس‌های IPv4 سرور گوش می‌دهد و نه فقط `10.247.15.10`، تا اگر شبکه دیر آماده شد یا آدرس عوض شد هم بالا بیاید. درخواست‌هایی که از IP عمومی برسند رد می‌شوند.
