@@ -106,7 +106,7 @@ export function createReviewBot(opts: { pool: pg.Pool; token: string; chatId: st
       await ctx.reply('دلیل ثبت شد.', { reply_parameters: { message_id: ctx.message.message_id } });
     } else if (edit) {
       const id = Number(edit[1]);
-      const html = entitiesToHtml(ctx.message.text, ctx.message.entities as never);
+      const html = cardBodyOnly(entitiesToHtml(ctx.message.text, ctx.message.entities as never));
       const r = await pool.query(
         `update tg_drafts set human_edit=$2, status='approved', decided_at=now() where id=$1 and status='pending'`, [id, html]);
       await ctx.reply(r.rowCount ? '✅ متن اصلاح‌شده ثبت و تأیید شد.' : 'این پیش‌نویس دیگر در صف نیست.',
@@ -138,3 +138,13 @@ export async function runReviewBot(opts: { pool: pg.Pool; token: string; chatId:
   log.info('listening for decisions (Ctrl+C to stop)');
   await bot.start({ allowed_updates: ['callback_query', 'message'] });
 }
+
+/** If a reviewer pastes back the whole card, keep only the post between the rules: the header never reaches a channel. */
+export function cardBodyOnly(text: string): string {
+  const parts = text.split(RULE);
+  const body = parts.length >= 3 ? parts[1]! : text;
+  return body.split('\n')
+    .filter((l) => !/^\s*(پیش‌نویس [۰-۹\d]+ · کانال|(⚠️ اطمینان پایین · )?پیش‌بینی بازدید:|منبع\s*:)/.test(l))
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+

@@ -97,3 +97,11 @@
 - **خاموش تا وقتی اکانت تنظیم شود:** بدون `TG_API_ID`، `TG_API_HASH` و فایل نشست، خواننده فقط «skipped» ثبت می‌کند. وقتی اکانت تنظیم شد، خوانندهٔ وب دیگر این دو کانال را درخواست نمی‌کند.
 - **رازها:** api_id، api_hash، کد ورود، رمز دومرحله‌ای و فایل نشست فقط در ترمینال و در `.env` و `secrets/tg-user.session` (با دسترسی 600) می‌مانند. `secrets/` و `*.session` در gitignore هستند و لاگ‌ها هیچ‌کدام را ثبت نمی‌کنند.
 - **اکانت:** هنوز تصمیم گرفته نشده که کدام اکانت استفاده شود. پیشنهاد این است که یک اکانت جدا باشد، نه اکانت شخصی.
+
+## 2026-12-28: no source line under published posts
+
+Client feedback on the first review cards: the source line goes from the foot of published posts in all
+three channels; our own channel is tagged at the foot instead (real usernames not given yet, so the temporary
+plain-text names stay). The source stays in the database (tg_facts.source_permalink) and in the review card's
+header. The charters' layout drops "source"; the publisher also strips a source line from drafts written before
+this, and an edit pasted back with the card header keeps only the post.

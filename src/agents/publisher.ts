@@ -56,7 +56,7 @@ export async function runPublisher(opts: {
         where channel_slug=$1 and status='approved' order by decided_at limit $2`, [slug, limit]);
     for (const d of drafts) {
       if (dryRun) { log.info(`would publish draft #${d.id} to ${chat}`); continue; }
-      const msg = await bot.api.sendMessage(chat, d.text, {
+      const msg = await bot.api.sendMessage(chat, withoutSourceLine(d.text), {
         parse_mode: 'HTML', link_preview_options: { is_disabled: NEWS.has(d.post_type) },
       });
       const client = await pool.connect();
@@ -75,3 +75,9 @@ export async function runPublisher(opts: {
   log.info(`end: published=${published}`);
   return { published };
 }
+
+/** Published posts carry no source line (client, 2026-12-28); drafts written before that still have one. */
+export function withoutSourceLine(text: string): string {
+  return text.split('\n').filter((l) => !/^\s*منبع\s*:/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+

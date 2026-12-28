@@ -37,7 +37,9 @@ describe('copy gate (section 5 examples)', () => {
 
 describe('render and field limits', () => {
   it('renders in layout order with source link and signature, escaped', () => {
-    const html = render({ ...fields, takeaway: 'A & B < C.' }, charter, { url: 'https://sanjesh.org/x?a=1&b=2', name: 'سازمان سنجش' });
+    // the renderer still supports a source section, though the charters no longer use it
+    const withSource = { ...charter, layout: ['hook', 'body', 'takeaway', 'source', 'signature'] };
+    const html = render({ ...fields, takeaway: 'A & B < C.' }, withSource, { url: 'https://sanjesh.org/x?a=1&b=2', name: 'سازمان سنجش' });
     const parts = html.split('\n\n');
     expect(parts).toHaveLength(5);
     expect(parts[0]).toBe(`<b>${fields.hook.replace(/[.]+$/, "")}</b>`);
@@ -163,5 +165,25 @@ describe('extractor gets the publication day', () => {
   it('formats the day in the Persian calendar, Tehran time', async () => {
     const { extractorMessage } = await import('../../src/agents/fact-extractor.js');
     expect(extractorMessage('official_news', new Date('2026-12-27T21:00:00Z'), 'متن')).toContain('تاریخ انتشار: دوشنبه ۷ دی ۱۴۰۵');
+  });
+});
+
+describe('published posts have no source line', () => {
+  it('drops the source line from an older draft', async () => {
+    const { withoutSourceLine } = await import('../../src/agents/publisher.js');
+    expect(withoutSourceLine('<b>تیتر</b>\n\nمتن.\n\nنکته\n\nمنبع: <a href="https://t.me/a/1">@a</a>\n\nکنکوریار')).toBe('<b>تیتر</b>\n\nمتن.\n\nنکته\n\nکنکوریار');
+  });
+  it('the charters no longer render a source line', async () => {
+    const { readCharter } = await import('../../src/lib/scoring.js');
+    for (const v of ['nahaei', 'konkoor', 'tizhooshan']) expect(readCharter(v).layout).not.toContain('source');
+  });
+});
+
+describe('an edit pasted with the card header', () => {
+  it('keeps only the post', async () => {
+    const { cardBodyOnly, cardText } = await import('../../src/agents/review-bot.js');
+    const card = cardText({ id: 7, channel_slug: 'konkoor', post_type: 'official_news', confidence: 0.8, predicted_views: 1200, rendered: '<b>تیتر</b>\n\nمتن تازه.\n\nکنکوریار', permalink: 'https://t.me/a/1' } as never);
+    expect(cardBodyOnly(card)).toBe('<b>تیتر</b>\n\nمتن تازه.\n\nکنکوریار');
+    expect(cardBodyOnly('<b>تیتر</b>\n\nمتن.')).toBe('<b>تیتر</b>\n\nمتن.');
   });
 });
