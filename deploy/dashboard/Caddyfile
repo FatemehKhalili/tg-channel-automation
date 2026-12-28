@@ -15,10 +15,6 @@ DASHBOARD_HOST {
 		-Server
 	}
 
-	# Optional, against section 16 ("no login"): only if the page becomes reachable from the open internet.
-	# Make the hash on the server with `caddy hash-password` and paste it in place of HASH; the password itself
-	# never goes into this file, the repository or a chat.
-	# basic_auth {
-	# 	team HASH
-	# }
+	# If the page becomes reachable from the open internet, use set-domain.sh in this folder instead of this file:
+	# it adds a user name and password (against section 16, "no login") and keeps only the hash, on the server.
 }
