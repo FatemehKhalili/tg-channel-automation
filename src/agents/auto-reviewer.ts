@@ -9,6 +9,7 @@ import { draftMaterialReason, isNewsByRules, materialReason, readPostTypesConfig
 import type { Vertical } from '../lib/config.js';
 import { copyGate, readWhitelist } from '../lib/copy-gate.js';
 import { adReason, offTopicReason, readFiltersConfig, type FiltersConfig } from '../lib/filters.js';
+import { containsPhrase, matchForm } from '../lib/normalize.js';
 import { readPrompt, type LlmClient } from '../lib/llm.js';
 import type { Logger } from '../lib/log.js';
 import { certaintyProblem, checkFields } from '../lib/render.js';
@@ -56,6 +57,8 @@ export function ruleProblem(d: DraftForReview, rules: RuleSet, now: Date): strin
   const off = offTopicReason({ text: d.source_text, hasText: true, vertical: d.channel_slug }, filters.off_topic,
     NEWS_TYPES.has(d.post_type) || isNewsByRules(d.source_text, d.source_channel, types, filters.ad));
   if (off === 'off_topic:closure') return 'خبر تعطیلی یا غیرحضوری شدن است.';
+  // the card should name the real reason when an off-topic post is also about a study file
+  if (off && filters.off_topic.materials?.title_words.some((w) => containsPhrase(matchForm(d.source_text!), w))) return 'دربارهٔ جزوه یا فایل درسی است.';
   if (off) return 'به موضوع این کانال ربط ندارد.';
 
   const ageHours = (now.getTime() - d.posted_at.getTime()) / 3_600_000;
