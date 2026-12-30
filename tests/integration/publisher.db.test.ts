@@ -85,6 +85,20 @@ describe.skipIf(!url)('publishing to the real channels', () => {
     expect((await pool.query(`select count(*)::int as n from tg_posts where chat like '@own%'`)).rows[0].n).toBe(3);
     await run({ at }); expect(sent).toHaveLength(3);
   });
+  it('one post per slot over all its runs, also when Telegram\'s clock is a little behind', async () => {
+    await pool.query(`insert into tg_drafts (fact_id, channel_slug, post_type, fields, rendered, confidence, prompt_version, status, decided_at)
+      select fact_id, channel_slug, post_type, fields, rendered, confidence, prompt_version, 'approved', decided_at from tg_drafts, generate_series(1,5)`);
+    let clock = new Date();
+    const slotSend = async (chat: string, text: string) => { sent.push({ chat, text }); return { message_id: sent.length, date: Math.floor(clock.getTime() / 1000) - 20 }; };
+    // 12:00 to 13:30 Tehran, every 15 minutes, starting at different seconds as cron runs do
+    for (const [i, sec] of [12, 5, 19, 40, 59, 30, 2].entries()) {
+      clock = new Date(Date.UTC(2026, 11, 30, 8, 30 + i * 15, sec));
+      await run({ at: clock, send: slotSend });
+      expect(sent).toHaveLength(3);
+    }
+    clock = new Date('2026-12-31T08:30:01Z'); await run({ at: clock, send: slotSend }); // the next day's slot
+    expect(sent).toHaveLength(6);
+  });
   it('does not empty the queue into the real channels, and stays closed without the switch', async () => {
     await expect(run({ now: true })).rejects.toThrow(/test channel/);
     process.env.PUBLISH_TO_REAL_CHANNELS = ''; await run({ at }); process.env.PUBLISH_TO_REAL_CHANNELS = 'yes';

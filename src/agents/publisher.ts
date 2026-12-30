@@ -11,6 +11,8 @@ import { escapeHtml } from '../lib/render.js';
 
 const NEWS = new Set(['official_news', 'deadline']);
 const SLOT_GRACE_MIN = 90;
+/** published_at is Telegram's clock, the slot is the server's: a post stamped slightly early still fills its slot. */
+const CLOCK_SKEW_MIN = 5;
 
 /** Minutes since midnight in Asia/Tehran. */
 export function tehranMinutes(d: Date): number {
@@ -61,7 +63,7 @@ export async function runPublisher(opts: {
     if (!opts.now) {
       const slot = dueSlot(charter, at);
       if (!slot) continue;
-      const { rows } = await pool.query(`select 1 from tg_posts where channel_slug=$1 and published_at >= $2 limit 1`, [slug, slot]);
+      const { rows } = await pool.query(`select 1 from tg_posts where channel_slug=$1 and published_at >= $2 limit 1`, [slug, new Date(slot.getTime() - CLOCK_SKEW_MIN * 60_000)]);
       if (rows.length) continue; // this slot is already used
       limit = 1;
     }
