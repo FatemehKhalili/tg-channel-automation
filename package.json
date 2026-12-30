@@ -31,6 +31,7 @@
     "drafts:withdraw": "tsx src/tools/withdraw-drafts.ts",
     "agent:user-reader": "tsx src/index.ts agent:user-reader",
     "auto:trial": "tsx src/tools/auto-review-trial.ts",
+    "publish:target": "tsx src/tools/publish-target.ts",
     "tg:login": "tsx src/tools/tg-login.ts",
     "backup": "tsx src/tools/backup.ts"
   },

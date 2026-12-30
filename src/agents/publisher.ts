@@ -1,6 +1,6 @@
 // publisher (section 12). Publishes approved drafts in each charter's publish slots and records message id,
-// exact time and draft id. Before delivery 3 is accepted, nothing goes to the real channels: set
-// TELEGRAM_PUBLISH_CHAT_ID to the test channel and every channel publishes there.
+// exact time and draft id. Each draft goes to its own charter's telegram_chat; while TELEGRAM_PUBLISH_CHAT_ID
+// is set, every channel publishes to that test channel instead. `npm run publish:target` switches between them.
 import { Bot } from 'grammy';
 import type pg from 'pg';
 import { VERTICALS } from '../lib/config.js';
@@ -31,16 +31,23 @@ export function dueSlot(charter: Charter, now: Date): Date | null {
   return null;
 }
 
+type SendFn = (chat: string, text: string, other: { parse_mode: 'HTML'; link_preview_options: { is_disabled: boolean } }) => Promise<{ message_id: number; date: number }>;
+
 export async function runPublisher(opts: {
   pool: pg.Pool; token: string; log: Logger; dryRun: boolean;
   /** Ignore the slots and publish every approved draft now (for the test run). */
   now?: boolean; overrideChat?: string; at?: Date;
+  /** Replaces the Telegram call in tests. */
+  send?: SendFn;
 }) {
   const { pool, log, dryRun } = opts;
   const at = opts.at ?? new Date();
+  // --now empties the whole queue at once: fine for a test, never for the real channels' readers
+  if (opts.now && !opts.overrideChat && !dryRun) throw new Error('--now works only with the test channel (TELEGRAM_PUBLISH_CHAT_ID)');
   const bot = new Bot(opts.token);
+  const send: SendFn = opts.send ?? ((chat, text, other) => bot.api.sendMessage(chat, text, other));
   const { hold_minutes } = readAutoReviewConfig();
-  let published = 0;
+  let published = 0; let failed = 0;
   log.info(`start${dryRun ? ' (dry-run)' : ''}${opts.now ? ' (all approved, now)' : ''}`);
   for (const slug of VERTICALS) {
     const charter = readCharter(slug);
@@ -65,24 +72,40 @@ export async function runPublisher(opts: {
         order by decided_at limit $2`, [slug, limit, opts.now ?? false, at, hold_minutes]);
     for (const d of drafts) {
       if (dryRun) { log.info(`would publish draft #${d.id} to ${chat}`); continue; }
-      const msg = await bot.api.sendMessage(chat, withSignature(withoutSourceLine(d.text), charter.signature), {
-        parse_mode: 'HTML', link_preview_options: { is_disabled: NEWS.has(d.post_type) },
-      });
+      // One transaction around the send: the draft is claimed first, so a draft reversed a moment ago is not
+      // sent, and a database that is down stops the post instead of letting the next run send it again.
       const client = await pool.connect();
       try {
         await client.query('begin');
-        await client.query(
-          `insert into tg_posts (draft_id, channel_slug, tg_message_id, published_at, chat) values ($1,$2,$3,to_timestamp($4),$5)`,
-          [d.id, slug, msg.message_id, msg.date, String(chat)]);
-        await client.query(`update tg_drafts set status='published' where id=$1`, [d.id]);
+        const claimed = await client.query(`update tg_drafts set status='published' where id=$1 and status='approved'`, [d.id]);
+        if (!claimed.rowCount) { await client.query('rollback'); continue; }
+        const msg = await send(chat, withSignature(withoutSourceLine(d.text), charter.signature), {
+          parse_mode: 'HTML', link_preview_options: { is_disabled: NEWS.has(d.post_type) },
+        });
+        // The post is out: whatever happens to its record, the draft must stay published, or it would be sent again.
+        await client.query('savepoint sent');
+        try {
+          await client.query(
+            `insert into tg_posts (draft_id, channel_slug, tg_message_id, published_at, chat) values ($1,$2,$3,to_timestamp($4),$5)`,
+            [d.id, slug, msg.message_id, msg.date, String(chat)]);
+        } catch (err) {
+          await client.query('rollback to savepoint sent');
+          log.error(`draft #${d.id} is in ${chat} as message ${msg.message_id}, but its record was not saved`, err);
+        }
         await client.query('commit');
-      } catch (err) { await client.query('rollback'); throw err; } finally { client.release(); }
-      published++;
-      log.info(`draft #${d.id} published to ${chat} as message ${msg.message_id}`);
+        published++;
+        log.info(`draft #${d.id} published to ${chat} as message ${msg.message_id}`);
+      } catch (err) {
+        await client.query('rollback').catch(() => {});
+        // one channel's trouble (bot removed, no permission) must not stop the other channels
+        failed++;
+        log.error(`${slug}: draft #${d.id} was not published to ${chat}`, err);
+        break;
+      } finally { client.release(); }
     }
   }
-  log.info(`end: published=${published}`);
-  return { published };
+  log.info(`end: published=${published}${failed ? ` failed=${failed}` : ''}`);
+  return { published, failed };
 }
 
 /** Published posts carry no source line (client, 2026-12-28); drafts written before that still have one. */
@@ -94,7 +117,7 @@ export function withoutSourceLine(text: string): string {
 export function withSignature(text: string, signature: string): string {
   const sig = escapeHtml(signature);
   // drafts written before a channel got its handle end with the temporary name instead
-  text = text.trimEnd().replace(/\n\n(نهایی‌یار|کنکوریار|تیزهوشیار)$/, '');
+  text = text.trimEnd().replace(/\n\n(نهایی‌یار|کنکوریار|تیزهوشیار|نخبگان جوان \| (نهایی|کنکور|تیزهوشان))$/, '');
   return text.trimEnd().endsWith(sig) ? text.trimEnd() : `${text.trimEnd()}\n\n${sig}`;
 }
 
