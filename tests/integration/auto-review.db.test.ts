@@ -12,7 +12,7 @@ const url = process.env.TEST_DATABASE_URL;
 const infos: string[] = [];
 const log: Logger = { debug() {}, info(m: string) { infos.push(m); }, warn() {}, error() {} };
 const cfg = readAutoReviewConfig();
-const yes = { faithful: true, relevant: true, current: true, allowed: true, useful: true, not_repeated: true, reason: '' };
+const yes = { faithful: true, relevant: true, current: true, no_study_file: true, allowed: true, useful: true, not_repeated: true, reason: '' };
 const llm = (answer: unknown): LlmClient & { n: number } => {
   const c = { n: 0, async callJson<T>(): Promise<T> { c.n++; if (answer instanceof Error) throw answer; return answer as T; } };
   return c;

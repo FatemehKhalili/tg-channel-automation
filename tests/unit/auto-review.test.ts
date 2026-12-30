@@ -20,13 +20,14 @@ function draft(over: Partial<DraftForReview> = {}): DraftForReview {
     source_channel: 'k_chan', permalink: 'https://t.me/k_chan/1', posted_at: new Date('2026-12-29T05:00:00Z'), ...over,
   };
 }
-const ok: ReviewerOutput = { faithful: true, relevant: true, current: true, allowed: true, useful: true, not_repeated: true, reason: '' };
+const ok: ReviewerOutput = { faithful: true, relevant: true, current: true, no_study_file: true, allowed: true, useful: true, not_repeated: true, reason: '' };
 
 describe('automatic review: rules in code', () => {
   it('passes a sound draft', () => expect(ruleProblem(draft(), rules, NOW)).toBeNull());
   it.each([
     ['ad source', { source_text: 'کلاس کنکور با تخفیف ویژه برای داوطلبان کنکور سراسری، همین امروز شروع کنید' }, 'تبلیغ'],
     ['study file', { source_text: 'جزوه زیست کنکور برای داوطلبان کنکور سراسری در این پست آمده است\nدانلود کنید' }, 'جزوه'],
+    ['study file named only in the draft', { fields: { ...fields, body: 'جزوهٔ فیزیک کنکور آماده شده است. داوطلبان دوازدهم می‌توانند از آن استفاده کنند.' } }, 'جزوه'],
     ['closure news', { source_text: 'مدارس تهران فردا غیرحضوری شد. امتحان نهایی و کنکور هم طبق برنامه برگزار می‌شود' }, 'تعطیلی'],
     ['old source', { posted_at: new Date('2026-12-20T05:00:00Z') }, 'قدیمی'],
     ['low confidence', { confidence: 0.55 }, 'اطمینان'],
@@ -36,6 +37,10 @@ describe('automatic review: rules in code', () => {
     ['one-sentence body', { fields: { ...fields, body: 'فقط یک جمله.' } }, 'قالب'],
   ] as [string, Partial<DraftForReview>, string][])('rejects: %s', (_n, over, word) => {
     expect(ruleProblem(draft(over), rules, NOW)).toContain(word);
+  });
+  it('keeps a decision about study files that names one', () => {
+    const f = { ...fields, hook: 'سنجش اعلام کرد فروش جزوه ممنوع است' };
+    expect(ruleProblem(draft({ fields: f }), rules, NOW)).toBeNull();
   });
   it('rejects a statement shown as a decision', () => {
     const facts = [{ what: 'x', when: null, who: 'y', number: null, certainty: 'said' as const }];

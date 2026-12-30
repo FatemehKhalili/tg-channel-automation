@@ -144,6 +144,21 @@ export function materialReason(text: string | null, channel: string, cfg: PostTy
   return hit ? `off_topic:material:${hit}` : null;
 }
 
+/**
+ * Stricter, for the automatic review: the finished draft itself offers a study file. Our draft is short, so a file
+ * word anywhere in it counts, unless its headline is a decision about such files (news_title_words).
+ */
+export function draftMaterialReason(hook: string, body: string, filters: FiltersConfig): string | null {
+  const m = filters.off_topic.materials;
+  if (!m) return null;
+  const head = matchForm(hook);
+  if (m.news_title_words.some((w) => containsPhrase(head, w))) return null;
+  const all = matchForm(`${hook} ${body}`);
+  const hit = m.title_words.find((w) => containsPhrase(all, w)) ?? m.non_news_title_words.find((w) => containsPhrase(head, w))
+    ?? (m.get_words.some((w) => containsPhrase(all, w)) ? m.file_words.find((w) => containsPhrase(all, w)) : undefined);
+  return hit ? `off_topic:material:${hit}` : null;
+}
+
 /** News or deadline by the rules; the post-filter lets these use the news keywords (answer to open question 2). */
 export function isNewsByRules(text: string | null, channel: string, cfg: PostTypesConfig, adCfg: FiltersConfig['ad']): boolean {
   const t = classifyByRules(text, channel, cfg, adCfg);

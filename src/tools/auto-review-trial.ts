@@ -1,4 +1,5 @@
 // Runs the automatic review on drafts people already decided, and compares. Writes nothing and sends nothing.
+// Where the two differ, the source and the draft are printed too, to see why.
 // Usage: npm run auto:trial -- [--limit=20]
 import 'dotenv/config';
 import { DRAFT_COLUMNS, evaluateDraft, readRuleSet, toDraft } from '../agents/auto-reviewer.js';
@@ -24,6 +25,7 @@ async function main() {
       checked++;
       if (v.decision === person) same++;
       console.log(`${v.decision === person ? '=' : '≠'} ${label} | auto: ${v.decision}${v.reason ? ` | ${v.reason}` : ''}${person === 'rejected' && r.reject_reason ? ` | person's reason: ${r.reject_reason}` : ''}`);
+      if (v.decision !== person) console.log(`--- ${r.permalink}\n${r.source_text}\n--- draft\n${r.fields.hook}\n${r.fields.body}\n${r.fields.takeaway}\n---`);
     } catch (err) { console.log(`! ${label} | not checked: ${err instanceof Error ? err.message : err}`); }
   }
   console.log(`${checked} of ${rows.length} checked, ${same} the same as the person's decision. Nothing was changed.`);

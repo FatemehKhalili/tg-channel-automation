@@ -75,7 +75,7 @@ export const verifierSchema: JsonSchema = {
 export interface VerifierOutput { faithful: boolean; problems: string[] }
 
 /** The automatic reviewer answers each condition; the code, not the model, turns them into a decision. */
-export const REVIEW_CHECKS = ['faithful', 'relevant', 'current', 'allowed', 'useful', 'not_repeated'] as const;
+export const REVIEW_CHECKS = ['faithful', 'relevant', 'current', 'no_study_file', 'allowed', 'useful', 'not_repeated'] as const;
 export type ReviewCheck = (typeof REVIEW_CHECKS)[number];
 export const reviewerSchema: JsonSchema = {
   type: 'object',

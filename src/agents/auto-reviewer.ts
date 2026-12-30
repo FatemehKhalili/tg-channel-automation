@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type pg from 'pg';
-import { isNewsByRules, materialReason, readPostTypesConfig, unwantedTypeReason, type PostTypesConfig } from '../lib/classify.js';
+import { draftMaterialReason, isNewsByRules, materialReason, readPostTypesConfig, unwantedTypeReason, type PostTypesConfig } from '../lib/classify.js';
 import type { Vertical } from '../lib/config.js';
 import { copyGate, readWhitelist } from '../lib/copy-gate.js';
 import { adReason, offTopicReason, readFiltersConfig, type FiltersConfig } from '../lib/filters.js';
@@ -51,7 +51,7 @@ export function ruleProblem(d: DraftForReview, rules: RuleSet, now: Date): strin
 
   if (!d.source_text?.trim()) return 'متن پست منبع در دسترس نیست.';
   if (adReason(source, filters.ad) || adReason({ text, channel: d.channel_slug }, filters.ad)) return 'تبلیغ است.';
-  if (materialReason(d.source_text, d.source_channel, types, filters)) return 'دربارهٔ جزوه یا فایل درسی است.';
+  if (materialReason(d.source_text, d.source_channel, types, filters) || draftMaterialReason(d.fields.hook, `${d.fields.body} ${d.fields.takeaway}`, filters)) return 'دربارهٔ جزوه یا فایل درسی است.';
   if (d.post_type === 'motivation' || unwantedTypeReason(d.source_text, d.source_channel, types, filters.ad)) return 'متن انگیزشی یا تبریک است.';
   const off = offTopicReason({ text: d.source_text, hasText: true, vertical: d.channel_slug }, filters.off_topic,
     NEWS_TYPES.has(d.post_type) || isNewsByRules(d.source_text, d.source_channel, types, filters.ad));
@@ -71,6 +71,7 @@ const CHECK_LABELS: Record<ReviewCheck, string> = {
   faithful: 'با منبع نمی‌خواند',
   relevant: 'به درد مخاطب این کانال نمی‌خورد',
   current: 'مهلت یا زمانش گذشته است',
+  no_study_file: 'دربارهٔ جزوه یا فایل درسی است',
   allowed: 'موضوعش جزو موضوع‌های ممنوع است',
   useful: 'اطلاع مشخصی نمی‌دهد',
   not_repeated: 'تکراری است',
