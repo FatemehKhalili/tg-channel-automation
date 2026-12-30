@@ -1,13 +1,13 @@
 {
   "slug": "konkoor",
-  "telegram_chat": "@نام_کانال_خودمان",
+  "telegram_chat": "@nokhbeganjavan_konkur",
   "audience": "داوطلب کنکور سراسری، پایهٔ ۱۱ و ۱۲",
   "covers": ["برنامه‌ریزی", "روش تست‌زنی", "تحلیل سوال", "خبر رسمی"],
   "avoids": ["تبلیغ موسسه", "شایعه", "مقایسهٔ رتبهٔ افراد"],
   "tone": "آرام، دقیق، بدون هیجان کاذب",
   "max_chars": 600,
   "layout": ["hook", "body", "takeaway", "signature"],
-  "signature": "نخبگان جوان | کنکور",
+  "signature": "@nokhbeganjavan_konkur",
   "posts_per_day": 4,
   "publish_slots": ["09:30", "13:00", "17:30", "21:00"]
 }
