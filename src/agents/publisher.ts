@@ -5,6 +5,7 @@ import { Bot } from 'grammy';
 import type pg from 'pg';
 import { VERTICALS } from '../lib/config.js';
 import type { Logger } from '../lib/log.js';
+import { readAutoReviewConfig } from './auto-reviewer.js';
 import { readCharter, type Charter } from '../lib/scoring.js';
 import { escapeHtml } from '../lib/render.js';
 
@@ -38,6 +39,7 @@ export async function runPublisher(opts: {
   const { pool, log, dryRun } = opts;
   const at = opts.at ?? new Date();
   const bot = new Bot(opts.token);
+  const { hold_minutes } = readAutoReviewConfig();
   let published = 0;
   log.info(`start${dryRun ? ' (dry-run)' : ''}${opts.now ? ' (all approved, now)' : ''}`);
   for (const slug of VERTICALS) {
@@ -56,7 +58,11 @@ export async function runPublisher(opts: {
     }
     const { rows: drafts } = await pool.query(
       `select id, post_type, coalesce(human_edit, rendered) as text from tg_drafts
-        where channel_slug=$1 and status='approved' order by decided_at limit $2`, [slug, limit]);
+        where channel_slug=$1 and status='approved'
+          -- an automatic approval is published only after its card has been in the group long enough to reverse it
+          and ($3 or review_mode is distinct from 'auto'
+               or (review_message_id is not null and decided_at <= $4::timestamptz - make_interval(mins => $5)))
+        order by decided_at limit $2`, [slug, limit, opts.now ?? false, at, hold_minutes]);
     for (const d of drafts) {
       if (dryRun) { log.info(`would publish draft #${d.id} to ${chat}`); continue; }
       const msg = await bot.api.sendMessage(chat, withSignature(withoutSourceLine(d.text), charter.signature), {

@@ -34,7 +34,7 @@ async function examplesFor(pool: pg.Pool | pg.PoolClient, slug: string, postType
   const { rows } = await pool.query(
     `select coalesce(human_edit, rendered) as text from tg_drafts
       where channel_slug=$1 and post_type=$2 and status in ('approved','published')
-      order by (human_edit is not null) desc, decided_at desc nulls last limit 2`, [slug, postType]);
+      order by (human_edit is not null) desc, (review_mode is distinct from 'auto') desc, decided_at desc nulls last limit 2`, [slug, postType]);
   return rows.map((r) => String(r.text).replace(/<[^>]+>/g, ''));
 }
 

@@ -30,6 +30,7 @@
     "model:check": "tsx src/tools/model-check.ts",
     "drafts:withdraw": "tsx src/tools/withdraw-drafts.ts",
     "agent:user-reader": "tsx src/index.ts agent:user-reader",
+    "auto:trial": "tsx src/tools/auto-review-trial.ts",
     "tg:login": "tsx src/tools/tg-login.ts",
     "backup": "tsx src/tools/backup.ts"
   },

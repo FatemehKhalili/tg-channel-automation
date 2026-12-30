@@ -1,0 +1,10 @@
+{
+  "_doc": "Automatic approval of drafts (client, 2026-12-30). mode: auto = the rules decide and people can reverse it before publishing; human = every draft waits for a person, as before. The running bot picks up a change here within a few minutes.",
+  "mode": "auto",
+  "min_confidence": 0.6,
+  "max_source_age_hours": { "news": 96, "other": 168 },
+  "hold_minutes": 30,
+  "model_attempts": 3,
+  "model_retry_minutes": 20,
+  "repeat_window_days": 5
+}

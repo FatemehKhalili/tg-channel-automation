@@ -61,7 +61,10 @@ const AGENTS: Record<string, (args: Args) => Promise<void>> = {
     await runChannelWriter({ pool: getPool(), llm: createLlmFromEnv(), dryRun: args.dryRun, log: createLogger('channel-writer'), limit: args.limit, only: args.only });
   },
   'review-bot': async (args) => {
-    await runReviewBot({ pool: getPool(), token: need('TELEGRAM_BOT_TOKEN'), chatId: need('TELEGRAM_REVIEW_CHAT_ID'), log: createLogger('review-bot'), once: args.once });
+    const log = createLogger('review-bot');
+    // without a model the bot still runs: drafts then wait for a person
+    let llm; try { llm = createLlmFromEnv(); } catch (err) { log.warn('no model for the automatic review', err); }
+    await runReviewBot({ llm, pool: getPool(), token: need('TELEGRAM_BOT_TOKEN'), chatId: need('TELEGRAM_REVIEW_CHAT_ID'), log, once: args.once });
   },
   'publisher': async (args) => {
     await runPublisher({
