@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IF_BAD, NO_DATA, renderDashboard } from '../../src/agents/dashboard-builder.js';
+import { IF_BAD, NO_DATA, persianDateTime, renderDashboard } from '../../src/agents/dashboard-builder.js';
 import { nextSlots, rejectKind, type DashboardData } from '../../src/lib/dashboard-data.js';
 
 const data = (over: Partial<DashboardData> = {}): DashboardData => ({ builtAt: '2026-12-28T08:00:00.000Z', live: true, channels: [], members: [], posts: [], drafts: [], sources: [], intake: [], rejects: [], ...over });
@@ -23,6 +23,10 @@ describe('dashboard page (section 16)', () => {
     expect(html).not.toContain('class="sample"');
     expect(renderDashboard(rows, data(), { sample: true })).toContain('ساختگی');
   });
+});
+
+it('writes the date the Persian way round', () => {
+  expect(persianDateTime(new Date('2026-12-30T11:07:00Z'))).toBe('چهارشنبه ۹ دی ۱۴۰۵، ساعت ۱۴:۳۷');
 });
 
 describe('dashboard data', () => {

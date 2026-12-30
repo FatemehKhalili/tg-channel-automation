@@ -14,11 +14,12 @@
   const n = (x) => (x === null || x === undefined ? '—' : nf.format(x));
   const pct = (x) => (x === null || !Number.isFinite(x) ? '—' : `${nf.format(Math.round(x * 1000) / 10)}٪`);
   const fmt = (o) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', ...o });
-  const fShort = fmt({ day: 'numeric', month: 'short' }); const fFull = fmt({ weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  const when = (t) => (t ? fFull.format(new Date(t)) : '—');
+  const fShort = fmt({ day: 'numeric', month: 'short' }); const parts = fmt({ weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const when = (t) => { if (!t) return '—'; const p = Object.fromEntries(parts.formatToParts(new Date(t)).map((x) => [x.type, x.value])); return `${p.weekday} ${p.day} ${p.month}، ${p.hour}:${p.minute}`; };
   const tehran = (t) => new Date(Date.parse(t) + 3.5 * H);
   const dayKey = (t) => tehran(t).toISOString().slice(0, 10);
-  const dayLabel = (k) => fShort.format(new Date(`${k}T08:00:00Z`));
+  const short = (d) => { const p = Object.fromEntries(fShort.formatToParts(d).map((x) => [x.type, x.value])); return `${p.day} ${p.month}`; };
+  const dayLabel = (k) => short(new Date(`${k}T08:00:00Z`));
   const weekday = (t) => (tehran(t).getUTCDay() + 1) % 7; const hour = (t) => tehran(t).getUTCHours();
   const sum = (xs) => xs.reduce((a, b) => a + b, 0); const avg = (xs) => (xs.length ? sum(xs) / xs.length : null);
   const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -58,7 +59,7 @@
     later.push(() => box.replaceChildren(...[body(Math.max(260, box.clientWidth))].flat().filter(Boolean))); return el;
   }
 
-  function niceMax(v) { if (v <= 4) return 4; const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 4, 5, 8, 10].map((m) => m * p).find((x) => x >= v); }
+  function niceMax(v) { for (let p = 1; ; p *= 10) for (const m of [4, 8, 12, 16, 20]) if (m * p >= v) return m * p; }
   function frame(w, ht, max, min = 0) {
     const m = { l: 46, r: 14, t: 12, b: 28 }; const svg = h('svg', { width: w, height: ht, viewBox: `0 0 ${w} ${ht}`, role: 'group' });
     const y = (v) => ht - m.b - ((v - min) / (max - min || 1)) * (ht - m.t - m.b);
@@ -142,7 +143,7 @@
     const dec = [...D.posts, ...D.drafts].filter((d) => inCh(d.channel) && d.decidedAt && Date.parse(d.decidedAt) >= Math.max(since(), NOW - 14 * DAY) && ['approved', 'rejected', 'published'].includes(d.status));
     const t = (label, value, note) => h('div', { class: 'card' }, h('div', { class: 'muted' }, label), h('div', { class: 'n' }, value), h('div', { class: 'muted' }, note));
     return h('div', { class: 'tiles' },
-      t('پست منتشرشده', n(ps.length), `${n(state.days)} روز اخیر`), t('مجموع بازدید', seen.length ? n(views) : '—', seen.length ? `میانگین هر پست ${n(Math.round(views / seen.length))}` : 'هنوز خوانده نشده'),
+      t('پست منتشرشده', n(ps.length), `${n(state.days)} روز اخیر`), t('مجموع بازدید', seen.length ? n(views) : '—', seen.length ? `میانگین هر پست ${n(views / seen.length < 100 ? views / seen.length : Math.round(views / seen.length))}` : 'هنوز خوانده نشده'),
       t('مجموع واکنش', re.length ? n(sum(re.map((p) => p.reactions))) : '—', 'از صفحهٔ عمومی کانال'), t('نرخ واکنش', re.length ? pct(sum(re.map((p) => p.reactions)) / sum(re.map((p) => p.views))) : '—', 'واکنش به بازدید'),
       t('عضو', members.length ? n(sum(members)) : '—', 'آخرین شمارش'), t('پیش‌نویس تأییدشده', dec.length ? pct(dec.filter((d) => d.status !== 'rejected').length / dec.length) : '—', dec.length ? `از ${n(dec.length)} تصمیم، تا ۱۴ روز` : 'تصمیمی ثبت نشده'));
   }
@@ -164,7 +165,7 @@
   const members = () => card('رشد عضو کانال‌ها', 'مهم‌ترین عدد داشبورد. اگر رشد نمی‌کند، پیش از هر کار دیگری سراغ همین بروید.', (w) => {
     const series = slugs().map((s) => ({ slug: s, points: D.members.filter((m) => m.channel === s && Date.parse(`${m.day}T08:00:00Z`) >= since()).map((m) => [Date.parse(`${m.day}T08:00:00Z`), m.count]) })).filter((s) => s.points.length);
     if (!series.some((s) => s.points.length > 1)) return empty(series.length ? `نمودار از روز دوم شمارش کشیده می‌شود. امروز: ${series.map((s) => `${name[s.slug]} ${n(s.points[0][1])} عضو`).join('، ')}` : 'هنوز داده‌ای نیست. تعداد عضو روزی یک بار ثبت می‌شود.');
-    const ds = [...new Set(series.flatMap((s) => s.points.map((p) => p[0])))].sort((a, b) => a - b); const label = (v) => fShort.format(new Date(v));
+    const ds = [...new Set(series.flatMap((s) => s.points.map((p) => p[0])))].sort((a, b) => a - b); const label = (v) => short(new Date(v));
     return [legend(series.map((s) => s.slug)), lines(w, series, ds.map((d) => [d, label(d)]), 'عضو', false, label), asTable(['روز', ...series.map((s) => name[s.slug])], ds.map((d) => [label(d), ...series.map((s) => n(s.points.find((p) => p[0] === d)?.[1]))]))];
   });
 

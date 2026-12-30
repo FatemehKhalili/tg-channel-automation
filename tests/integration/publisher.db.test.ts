@@ -55,6 +55,16 @@ describe.skipIf(!url)('publishing to the real channels', () => {
     expect((await pool.query('select chat from tg_posts order by chat')).rows.map((r) => r.chat)).toEqual([...SLUGS].sort().map((s) => `@own_${s}`));
     await run({ at }); expect(sent).toHaveLength(3);
   });
+  it('uses a slot once, even if a later run starts at a later second of its minute', async () => {
+    const [d] = (await pool.query(`select fact_id from tg_drafts where channel_slug='tizhooshan'`)).rows;
+    await pool.query(`insert into tg_drafts (fact_id, channel_slug, post_type, fields, rendered, confidence, prompt_version, status, decided_at) values ($1,'tizhooshan','guide','{}','<b>second</b>',0.9,'w','approved', now() - interval '1 hour')`, [d.fact_id]);
+    // the real case: sent at 14:00:12 Tehran, next run at 14:30:17 (here the slot is 12:00)
+    const sendAt = (iso: string) => async (chat: string, text: string) => { sent.push({ chat, text }); return { message_id: sent.length, date: Date.parse(iso) / 1000 }; };
+    await run({ at: new Date('2026-12-30T08:30:11Z'), send: sendAt('2026-12-30T08:30:12Z') });
+    expect(sent.filter((x) => x.chat === '@own_tizhooshan')).toHaveLength(1);
+    await run({ at: new Date('2026-12-30T09:00:17Z'), send: sendAt('2026-12-30T09:00:19Z') });
+    expect(sent.filter((x) => x.chat === '@own_tizhooshan')).toHaveLength(1);
+  });
   it('one broken channel does not stop the others, and its draft stays in the queue', async () => {
     broken = '@own_nahaei';
     expect(await run({ at })).toEqual({ published: 2, failed: 1 });

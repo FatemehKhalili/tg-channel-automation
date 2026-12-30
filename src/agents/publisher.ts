@@ -26,7 +26,9 @@ export function dueSlot(charter: Charter, now: Date): Date | null {
   for (const s of [...charter.publish_slots].sort().reverse()) {
     const [h, m] = s.split(':').map(Number) as [number, number];
     const slotMin = h * 60 + m;
-    if (nowMin >= slotMin && nowMin - slotMin <= SLOT_GRACE_MIN) return new Date(now.getTime() - (nowMin - slotMin) * 60_000);
+    // to the start of the minute: with the seconds of this run kept, a post sent a few seconds after the slot
+    // looked older than the slot to a later run, and the slot was used twice (2026-12-30, 14:00 and 14:30)
+    if (nowMin >= slotMin && nowMin - slotMin <= SLOT_GRACE_MIN) return new Date(Math.floor(now.getTime() / 60_000) * 60_000 - (nowMin - slotMin) * 60_000);
   }
   return null;
 }

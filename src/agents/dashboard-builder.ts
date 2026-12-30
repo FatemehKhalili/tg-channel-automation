@@ -35,11 +35,18 @@ export const IF_BAD = {
 /** The page's parts live in src/dashboard; they are written into the page, so it needs no other file. */
 const asset = (name: string) => readFileSync(join(process.env.PROJECT_ROOT ?? process.cwd(), 'src', 'dashboard', name));
 
+/** «چهارشنبه ۹ دی ۱۴۰۵، ساعت ۱۴:۳۷». Put together here, since the ready-made full format orders the parts the other way. */
+export function persianDateTime(d: Date): string {
+  const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d);
+  const p = (type: string) => parts.find((x) => x.type === type)!.value;
+  return `${p('weekday')} ${p('day')} ${p('month')} ${p('year')}، ساعت ${p('hour')}:${p('minute')}`;
+}
+
 /** JSON inside a script element: no "<" may appear, or a text could close the element. */
 export const embedJson = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
 
 export function renderDashboard(rows: Row[], data: DashboardData, opts: { sample?: boolean } = {}): string {
-  const when = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', dateStyle: 'full', timeStyle: 'short' }).format(new Date(data.builtAt));
+  const when = persianDateTime(new Date(data.builtAt));
   const eight = rows.map((r) => `
 <div class="card${r.alarm ? ' alarm' : ''}"><div class="t">${escapeHtml(r.title)}</div><div class="v">${r.alarm ? '⚠ ' : ''}${escapeHtml(r.value)}</div>${r.detail ? `<div class="d">${r.detail}</div>` : ''}<div class="b">اگر خراب بود: ${escapeHtml(r.ifBad)}</div></div>`).join('');
   return `<!DOCTYPE html>
