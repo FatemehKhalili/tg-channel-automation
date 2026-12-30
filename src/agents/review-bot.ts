@@ -1,6 +1,6 @@
 // Human gate (section 11). Runs as a long-lived process: posts each pending draft to the review group as a card
 // with three buttons, records the decision, asks for a reason on reject and for the edited text on "edit".
-// A draft that waits 12 hours expires. Buttons are removed after the first click.
+// A draft that waits 24 hours expires (12 until 2026-12-30). Buttons are removed after the first click.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { escapeHtml } from '../lib/render.js';
 import { entitiesToHtml } from '../lib/tg-html.js';
 
 const CHANNEL_NAMES: Record<string, string> = { konkoor: 'کنکور', nahaei: 'نهایی', tizhooshan: 'تیزهوشان' };
-const EXPIRE_HOURS = 12;
+const EXPIRE_HOURS = 24;
 const LOW_CONFIDENCE = 0.6;
 const RULE = '──────────';
 

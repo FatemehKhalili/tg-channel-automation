@@ -108,8 +108,10 @@ describe.skipIf(!url)('scorer, fact-extractor and writer on a real Postgres', ()
     expect(card).toContain('منبع: t.me/k_chan/');
   });
 
-  it('expires drafts after 12 hours in the queue', async () => {
-    await pool.query(`update tg_drafts set created_at = now() - interval '13 hours' where status='pending'`);
+  it('expires drafts after 24 hours in the queue', async () => {
+    await pool.query(`update tg_drafts set created_at = now() - interval '23 hours' where status='pending'`);
+    expect(await expireOld(pool)).toBe(0);
+    await pool.query(`update tg_drafts set created_at = now() - interval '25 hours' where status='pending'`);
     expect(await expireOld(pool)).toBe(1);
   });
 });
