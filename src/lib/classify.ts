@@ -118,6 +118,32 @@ export function unwantedTypeReason(text: string | null, channel: string, cfg: Po
   return null;
 }
 
+/**
+ * A post that gives or introduces a study file: booklet, sample questions, question bank, summary, book download
+ * (Fatima, 2026-12-30). News that only mentions such a file passes. Used by the post-filter and drafts:withdraw.
+ */
+export function materialReason(text: string | null, channel: string, cfg: PostTypesConfig, filters: FiltersConfig): string | null {
+  const m = filters.off_topic.materials;
+  if (!m || !text) return null;
+  const type = classifyByRules(text, channel, cfg, filters.ad);
+  const news = type === 'official_news' || type === 'deadline';
+  const lines = text.split('\n').map(matchForm).filter((l) => l.trim());
+  const title = ` ${lines.slice(0, 2).map((l) => l.trim()).join(' ')} `;
+  const find = (hay: string, words: string[]) => words.find((w) => containsPhrase(hay, w));
+
+  if (news && find(title, m.news_title_words)) return null;
+  let hit = find(title, m.title_words);
+  if (!hit && !news && type !== 'guide') {
+    hit = find(title, m.non_news_title_words);
+    if (!hit && find(matchForm(text), m.get_words)) hit = find(title, m.file_words);
+    if (!hit) {
+      const line = lines.find((l) => find(l, m.get_words) && find(l, m.file_words));
+      if (line) hit = find(line, m.file_words);
+    }
+  }
+  return hit ? `off_topic:material:${hit}` : null;
+}
+
 /** News or deadline by the rules; the post-filter lets these use the news keywords (answer to open question 2). */
 export function isNewsByRules(text: string | null, channel: string, cfg: PostTypesConfig, adCfg: FiltersConfig['ad']): boolean {
   const t = classifyByRules(text, channel, cfg, adCfg);

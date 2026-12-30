@@ -2,7 +2,7 @@
 // Rejected rows get status "rejected" and a reject_reason; nothing is deleted. Passing rows stay "new" for the scorer.
 import type pg from 'pg';
 import { readFiltersConfig, runFilters, type FilterPost, type FiltersConfig } from '../lib/filters.js';
-import { isNewsByRules, readPostTypesConfig, unwantedTypeReason } from '../lib/classify.js';
+import { isNewsByRules, materialReason, readPostTypesConfig, unwantedTypeReason } from '../lib/classify.js';
 import type { Logger } from '../lib/log.js';
 
 export interface PostFilterResult {
@@ -45,7 +45,7 @@ export async function runPostFilter(opts: { pool: pg.Pool; dryRun: boolean; log:
   const targetIds = new Set(targets.map((t) => t.id));
   const context = (await loadPosts(pool, `p.posted_at >= $1 and p.status <> 'new'`, [earliest])).filter((c) => !targetIds.has(c.id));
   const typesCfg = readPostTypesConfig();
-  const decisions = runFilters([...targets, ...context], targetIds, cfg, (p) => unwantedTypeReason(p.text, p.channel, typesCfg, cfg.ad), (p) => isNewsByRules(p.text, p.channel, typesCfg, cfg.ad));
+  const decisions = runFilters([...targets, ...context], targetIds, cfg, (p) => materialReason(p.text, p.channel, typesCfg, cfg) ?? unwantedTypeReason(p.text, p.channel, typesCfg, cfg.ad), (p) => isNewsByRules(p.text, p.channel, typesCfg, cfg.ad));
   let restored = 0;
 
   for (const [id, d] of decisions) {

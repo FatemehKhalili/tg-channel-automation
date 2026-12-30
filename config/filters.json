@@ -178,7 +178,7 @@
         "دانش آموزان"
       ]
     },
-    "_doc_answers": "Client answers 2026-12-27 (questions tab): 1 school closure/remote news not relevant (off_topic:closure); 2 general study words without the vertical's exam name are not vertical keywords; 9 news for admitted university students rejected; 12 free downloadable book or booklet accepted; 13 student health warnings accepted, general health tips rejected; 15 scientific and Sampad festivals accepted, religious and publisher-only rejected.",
+    "_doc_answers": "Client answers 2026-12-27 (questions tab): 1 school closure/remote news not relevant (off_topic:closure); 2 general study words without the vertical's exam name are not vertical keywords; 9 news for admitted university students rejected; 12 (replaced 2026-12-30) booklets and other study files rejected, see materials; 13 student health warnings accepted, general health tips rejected; 15 scientific and Sampad festivals accepted, religious and publisher-only rejected.",
     "closure": {
       "subjects": [
         "مدارس",
@@ -216,21 +216,6 @@
     },
     "allow_without_vertical": [
       {
-        "why": "12 free downloadable book or booklet",
-        "all_of": [
-          [
-            "دانلود",
-            "رایگان",
-            "download"
-          ],
-          [
-            "کتاب",
-            "جزوه",
-            "جزوات"
-          ]
-        ]
-      },
-      {
         "why": "13 student health warning",
         "all_of": [
           [
@@ -263,6 +248,14 @@
         ]
       }
     ],
+    "materials": {
+      "_doc": "Fatima 2026-12-30, replaces answer 12: posts that give or introduce a study file (booklet, sample questions, question bank, summary, book download) are rejected (off_topic:material). title = first two non-empty lines. title_words: in the title. non_news_title_words: in the title of a post that is not news, a deadline or a guide. file_words + get_words: a file word in the title and a download word anywhere, or both on one line; not for news and guides. news_title_words: a news post whose title has one of these is about a decision, not a file, and passes.",
+      "title_words": ["جزوه", "جزوات", "نمونه سوال", "نمونه سوالات", "نمونه سؤال", "نمونه سؤالات", "بانک سوال", "بانک سوالات", "بانک سؤال", "بانک سؤالات", "درسنامه", "فلش کارت", "کاربرگ", "گام به گام", "خلاصه درس", "خلاصه فصل"],
+      "non_news_title_words": ["خلاصه", "پی دی اف", "pdf", "پک", "دفترچه سوالات", "دفترچه کامل سوالات", "آرشیو سوالات", "سوالات و پاسخنامه"],
+      "file_words": ["جزوه", "جزوات", "نمونه سوال", "نمونه سوالات", "نمونه سؤال", "نمونه سؤالات", "بانک سوال", "بانک سوالات", "بانک سؤال", "بانک سؤالات", "درسنامه", "خلاصه", "کتاب", "پی دی اف", "pdf", "پاسخنامه"],
+      "get_words": ["دانلود", "download", "دریافت فایل", "فایل"],
+      "news_title_words": ["اعلام کرد", "اطلاعیه", "بخشنامه", "ابلاغ", "خبر داد", "گفت", "ممنوع", "ممنوعیت"]
+    },
     "religious": {
       "_doc": "answer 15: religious programmes are rejected when the post is about them (in the first line), not when an exam notice only mentions them",
       "title_words": [

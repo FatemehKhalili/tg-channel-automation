@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { adReason, offTopicReason, readFiltersConfig, runFilters, type FilterPost } from '../../src/lib/filters.js';
+import { materialReason, readPostTypesConfig } from '../../src/lib/classify.js';
 
 const cfg = readFiltersConfig();
 const ad = (text: string, channel = 'city_konkur') => adReason({ text, channel }, cfg.ad);
@@ -95,9 +96,6 @@ describe('audience scope (out_of_scope words and grades)', () => {
   it('rejects admitted-student news (answer 9)', () => {
     expect(offTopicReason(post('آغاز ثبت نام پذیرفته شدگان کنکور دانشگاه آزاد ۱۴۰۵', 'konkoor'), ot)).toBe('off_topic:out_of_scope:پذیرفته شدگان');
   });
-  it('a free downloadable booklet passes without the exam name (answer 12, wins over 2)', () => {
-    expect(offTopicReason(post('دانلود رایگان جزوه کامل علوم پایه هشتم با پاسخ', 'tizhooshan'), ot)).toBeNull();
-  });
   it('rejects university and masters news for konkoor', () => {
     expect(offTopicReason(post('نتایج مصاحبه رشتهٔ فوریت‌های پزشکی دانشگاه آزاد برای داوطلبان اعلام شد', 'konkoor'), ot)).toBe('off_topic:out_of_scope:مصاحبه');
     expect(offTopicReason(post('زمان ثبت‌نام کنکور ارشد ۱۴۰۶ اعلام شد و داوطلبان باید', 'konkoor'), ot)).toBe('off_topic:out_of_scope:کنکور ارشد');
@@ -123,5 +121,24 @@ describe('source signature phones (open question 3)', () => {
   });
   it('still counts another phone number', () => {
     expect(adReason({ text: 'نمونه سوال ریاضی پایه نهم، برای خرید تماس 09121234567', channel: 'tizline' }, ad)).toBe('ad:phone');
+  });
+});
+
+describe('study files (Fatima, 2026-12-30; replaces answer 12)', () => {
+  const cfg = readFiltersConfig();
+  const types = readPostTypesConfig();
+  const mat = (t: string) => materialReason(t, 'some_channel', types, cfg);
+  it('rejects booklets, sample questions, question banks and book downloads', () => {
+    expect(mat('📋جزوه جدید زبان انگلیسی استاد قریشی\n\n👈پایه دوازدهم ویژه نهایی')).toBe('off_topic:material:جزوه');
+    expect(mat('جزوه‌های جمع‌بندی زیست برای کنکور')).toBe('off_topic:material:جزوه');
+    expect(mat('📖 نمونه سوال دقت و سرعت\n📚 دفترچه دوم آزمون تیزهوشان ششم به هفتم')).toBe('off_topic:material:نمونه سوال');
+    expect(mat('📋کتاب شیمی یازدهم برای نهایی\n👈رشته : مشترک\n📥 دانلـــود 📥')).toBe('off_topic:material:کتاب');
+    expect(mat('بچه‌ها امتحان نهایی رو ۲۰ می‌گیری\nبرای همهٔ رشته‌ها\nکلی نمونه سوال تو فایل هست')).toBe('off_topic:material:نمونه سوال');
+    expect(mat('دفترچه کامل سوالات آزمون تیزهوشان با پاسخ')).toBe('off_topic:material:دفترچه کامل سوالات');
+  });
+  it('news that only mentions a file, and study tips, pass', () => {
+    expect(mat('سازمان سنجش اعلام کرد کارت ورود به جلسه کنکور ۱۲ بهمن منتشر می‌شود\nداوطلبان دفترچه راهنما را دانلود کنند و کتاب همراه نیاورند')).toBeNull();
+    expect(mat('آموزش و پرورش اعلام کرد فروش جزوه در مدارس ممنوع است\nاین بخشنامه از ۱۲ دی اجرا می‌شود')).toBeNull();
+    expect(mat('برای آزمون تیزهوشان نهم چطور برنامه‌ریزی کنیم؟\nهر روز از یک مبحث کتاب درسی تست بزن')).toBeNull();
   });
 });

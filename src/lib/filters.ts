@@ -27,8 +27,10 @@ export interface FiltersConfig {
     grades?: Partial<Record<Vertical, number[]>>;
     /** school or university closure / remote-schooling news is not relevant (answer 1) */
     closure?: { subjects: string[]; words: string[]; head_chars?: number; unless_head?: string[] };
-    /** posts that pass without a vertical keyword when every group has a match (answers 12, 13, 15) */
+    /** posts that pass without a vertical keyword when every group has a match (answers 13, 15) */
     allow_without_vertical?: { why: string; all_of: string[][] }[];
+    /** posts that give or introduce a study file, e.g. a booklet or sample questions (Fatima, 2026-12-30); see materialReason in classify.ts */
+    materials?: { title_words: string[]; non_news_title_words: string[]; file_words: string[]; get_words: string[]; news_title_words: string[] };
     /** religious programmes, rejected when named in the first line (answer 15) */
     religious?: { title_words: string[] };
     /** for news and deadlines only: words that stand in for the vertical's keywords (answer 2 covers study posts) */
