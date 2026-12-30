@@ -1,18 +1,20 @@
-// dashboard-builder (section 16, delivery 4 step 3). Once a day it writes one static HTML page with the eight
-// numbers of section 16, each with its "if it is bad" action next to it, word for word. No framework, no login,
-// no key and no database connection in the page. Where real data does not exist yet the page says so and shows
+// dashboard-builder (section 16, delivery 4 step 3). Every hour it writes one static HTML page: the eight numbers of
+// section 16, each with its "if it is bad" action next to it, word for word, then the charts and tables the client
+// asked for (2026-12-30; data in src/lib/dashboard-data.ts, page in src/dashboard). No framework, no login, no key
+// and no database connection in the page. Where real data does not exist yet the page says so and shows
 // no number.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type pg from 'pg';
 import { VERTICALS } from '../lib/config.js';
+import { CHANNEL_NAMES as NAMES, collectData, type DashboardData } from '../lib/dashboard-data.js';
 import type { Logger } from '../lib/log.js';
 import { escapeHtml } from '../lib/render.js';
 import { readCharter } from '../lib/scoring.js';
 import { MODEL_MEDIAN, median } from './reach-predictor.js';
 
 export const NO_DATA = 'داده کافی نیست';
-const CHANNEL_NAMES: Record<string, string> = { nahaei: 'نهایی', konkoor: 'کنکور', tizhooshan: 'تیزهوشان' };
+const CHANNEL_NAMES: Record<string, string> = NAMES;
 const fa = (n: number | string) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]!);
 const pct = (x: number) => `${fa(Math.round(x * 100))}٪`;
 
@@ -30,32 +32,32 @@ export const IF_BAD = {
   unread: 'بالای دو تا یعنی خواننده خراب است',
 } as const;
 
-export function renderDashboard(rows: Row[], builtAt: Date): string {
-  const when = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', dateStyle: 'full', timeStyle: 'short' }).format(builtAt);
-  const body = rows.map((r) => `
-    <tr${r.alarm ? ' class="alarm"' : ''}>
-      <th>${escapeHtml(r.title)}</th>
-      <td class="v">${escapeHtml(r.value)}${r.detail ? `<div class="d">${r.detail}</div>` : ''}</td>
-      <td class="b">${escapeHtml(r.ifBad)}</td>
-    </tr>`).join('');
+/** The page's parts live in src/dashboard; they are written into the page, so it needs no other file. */
+const asset = (name: string) => readFileSync(join(process.env.PROJECT_ROOT ?? process.cwd(), 'src', 'dashboard', name));
+
+/** JSON inside a script element: no "<" may appear, or a text could close the element. */
+export const embedJson = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
+
+export function renderDashboard(rows: Row[], data: DashboardData, opts: { sample?: boolean } = {}): string {
+  const when = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', dateStyle: 'full', timeStyle: 'short' }).format(new Date(data.builtAt));
+  const eight = rows.map((r) => `
+<div class="card${r.alarm ? ' alarm' : ''}"><div class="t">${escapeHtml(r.title)}</div><div class="v">${r.alarm ? '⚠ ' : ''}${escapeHtml(r.value)}</div>${r.detail ? `<div class="d">${r.detail}</div>` : ''}<div class="b">اگر خراب بود: ${escapeHtml(r.ifBad)}</div></div>`).join('');
   return `<!DOCTYPE html>
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>داشبورد کانال‌های نخبگان جوان</title>
 <style>
-  body { font-family: Vazirmatn, Tahoma, sans-serif; margin: 2rem auto; max-width: 980px; padding: 0 1rem; color: #1d1d1f; background: #fafafa; }
-  h1 { font-size: 1.4rem; margin-bottom: .2rem; } .when { color: #666; margin-bottom: 1.5rem; }
-  table { width: 100%; border-collapse: collapse; background: #fff; }
-  th, td { text-align: right; vertical-align: top; padding: .8rem; border-bottom: 1px solid #e5e5e5; }
-  thead th { background: #f0f0f0; font-size: .9rem; }
-  th { width: 28%; font-weight: 600; } td.v { width: 38%; font-size: 1.05rem; } td.b { color: #555; font-size: .9rem; }
-  .d { color: #666; font-size: .85rem; margin-top: .3rem; } .d a { color: #0b62c4; }
-  tr.alarm td.v { color: #b3261e; font-weight: 600; }
-  tbody tr:first-child th, tbody tr:first-child td.v { font-size: 1.15rem; }
-</style></head><body>
+@font-face { font-family: Vazirmatn; font-weight: 100 900; src: url(data:font/woff2;base64,${asset('Vazirmatn.woff2').toString('base64')}) format('woff2'); }
+${asset('page.css').toString('utf8')}</style></head><body><div class="wrap">
 <h1>داشبورد کانال‌های نخبگان جوان</h1>
-<div class="when">ساخته‌شده در ${escapeHtml(when)} · روزی یک بار به‌روز می‌شود</div>
-<table><thead><tr><th>عدد</th><th>مقدار</th><th>اگر خراب بود</th></tr></thead><tbody>${body}
-</tbody></table>
+<div class="muted">ساخته‌شده در ${escapeHtml(when)} · هر ساعت به‌روز می‌شود</div>
+${opts.sample ? '<div class="sample">نمونهٔ نمایشی: همهٔ پست‌ها و عددهای این صفحه ساختگی‌اند و فقط شکل داشبورد را نشان می‌دهند.</div>' : ''}
+<div class="eight">${eight}
+</div>
+<div id="app"><noscript>برای دیدن نمودارها جاوااسکریپت مرورگر را روشن کنید.</noscript></div>
+</div>
+<script type="application/json" id="data">${embedJson(data)}</script>
+<script>
+${asset('page.js').toString('utf8')}</script>
 </body></html>
 `;
 }
@@ -148,10 +150,11 @@ export async function collectRows(pool: pg.Pool, now: Date): Promise<Row[]> {
   return rows;
 }
 
-export async function runDashboardBuilder(opts: { pool: pg.Pool; log: Logger; dryRun: boolean; outDir?: string; now?: Date }) {
+export async function runDashboardBuilder(opts: { pool: pg.Pool; log: Logger; dryRun: boolean; outDir?: string; now?: Date; sample?: boolean }) {
   const now = opts.now ?? new Date();
   const rows = await collectRows(opts.pool, now);
-  const html = renderDashboard(rows, now);
+  const data = await collectData(opts.pool, now);
+  const html = renderDashboard(rows, data, { sample: opts.sample });
   const dir = opts.outDir || process.env.DASHBOARD_OUTPUT_DIR || 'dashboard';
   if (opts.dryRun) { for (const r of rows) opts.log.info(`${r.title}: ${r.value}`); return { html }; }
   mkdirSync(dir, { recursive: true });

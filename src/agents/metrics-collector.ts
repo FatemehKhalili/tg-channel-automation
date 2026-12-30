@@ -1,7 +1,8 @@
-// metrics-collector (section 12, delivery 4 step 1). Twice a day it reads the real views of our own posts from
-// the channel's public web page and stores two numbers: views at 24 hours and at 72 hours. Each has a six-hour
-// window that opens three hours before the mark; if a run was missed, the first reading after the window
-// opens is kept, with the time it was actually read. It also stores each real channel's member count once a day.
+// metrics-collector (section 12, delivery 4 step 1). Every hour it reads the views and reactions of our own posts
+// from the channel's public web page. Each change is kept in tg_post_metrics (the growth curve), the newest reading
+// on the post itself, and the two numbers of section 12 (views at 24 and at 72 hours) in their own columns: the
+// first reading at or just before the mark; if a run was missed, the first one after it. It also stores each real
+// channel's member count once a day. The public page has no forward counter, so forwards are not known.
 import type pg from 'pg';
 import { VERTICALS } from '../lib/config.js';
 import type { Logger } from '../lib/log.js';
@@ -9,12 +10,21 @@ import { parseChannelPage } from '../lib/parse-page.js';
 import { readCharter } from '../lib/scoring.js';
 import { defaultSleep, fetchChannelPage, USER_AGENT, type FetchLike } from '../lib/telegram-web.js';
 
-export const WINDOW_HOURS = 6;
+/** A mark's reading may be taken this long before it, so an hourly run lands within half an hour of it. */
+export const EARLY_HOURS = 0.5;
+/** Posts younger than this are read on every run, older ones once a day, until READ_DAYS. */
+export const HOURLY_UNTIL_HOURS = 73;
+export const READ_DAYS = 30;
 const MARKS = [24, 72] as const;
 
 /** The marks (24, 72) whose reading is due for a post of this age that does not have it yet. */
 export function dueMarks(ageHours: number, have: { views_24h: number | null; views_72h: number | null }): (24 | 72)[] {
-  return MARKS.filter((m) => have[`views_${m}h`] === null && ageHours >= m - WINDOW_HOURS / 2);
+  return MARKS.filter((m) => have[`views_${m}h`] === null && ageHours >= m - EARLY_HOURS);
+}
+
+/** Whether a post should be read now, from its age and its last reading. */
+export function dueReading(ageHours: number, hoursSinceLast: number | null): boolean {
+  return hoursSinceLast === null || ageHours < HOURLY_UNTIL_HOURS || hoursSinceLast >= 23;
 }
 
 /** Views of one message on a parsed public page, or null if the page does not show it. */
@@ -68,34 +78,48 @@ export async function runMetricsCollector(opts: {
     } catch (err) { log.warn(`${slug}: member count failed: ${String(err)}`); }
   }
 
-  // 2. views at 24 and 72 hours
+  // 2. views and reactions of the posts that are due, page by page (one page shows about twenty posts)
   const { rows } = await pool.query(
-    `select id, channel_slug, chat, tg_message_id, published_at, views_24h, views_72h from tg_posts
-      where chat is not null and (views_24h is null or views_72h is null) and published_at > $1::timestamptz - interval '30 days'
-      order by published_at`, [now.toISOString()]);
-  const names = new Map<string, string | null>();
-  let stored = 0; let skipped = 0;
+    `select id, draft_id, chat, tg_message_id, published_at, views_24h, views_72h, views_now, reactions_now, metrics_at from tg_posts
+      where chat is not null and published_at > $1::timestamptz - make_interval(days => $2)
+      order by tg_message_id desc`, [now.toISOString(), READ_DAYS]);
+  const hours = (since: Date | string) => (now.getTime() - new Date(since).getTime()) / 3_600_000;
+  const byChat = new Map<string, typeof rows>();
   for (const p of rows) {
-    const age = (now.getTime() - new Date(p.published_at).getTime()) / 3_600_000;
-    const marks = dueMarks(age, p);
-    if (!marks.length) continue;
-    if (!names.has(p.chat)) names.set(p.chat, await publicUsername(p.chat, getChat));
-    const user = names.get(p.chat);
-    if (!user) { skipped++; log.warn(`post #${p.id}: ${p.chat} has no public page; views cannot be read`); continue; }
-    try {
-      const html = await fetchChannelPage(user, Number(p.tg_message_id) + 1, { fetchImpl, sleep });
-      const views = viewsOnPage(html, Number(p.tg_message_id));
-      if (views === null) { skipped++; log.warn(`post #${p.id}: message ${p.tg_message_id} not on @${user}'s page`); continue; }
-      for (const m of marks) {
-        if (dryRun) { log.info(`would store post #${p.id} views_${m}h=${views} (age ${age.toFixed(1)}h)`); continue; }
-        await pool.query(`update tg_posts set views_${m}h=$2, views_${m}h_at=$3 where id=$1 and views_${m}h is null`, [p.id, views, now.toISOString()]);
-        // the 24-hour reading is the "actual" that each prediction for this draft is measured against
-        if (m === 24) await pool.query(
-          `update tg_predictions set post_id = $1, actual = $2 where draft_id = (select draft_id from tg_posts where id = $1)`, [p.id, views]);
+    if (!dueReading(hours(p.published_at), p.metrics_at ? hours(p.metrics_at) : null) && !dueMarks(hours(p.published_at), p).length) continue;
+    byChat.set(p.chat, [...(byChat.get(p.chat) ?? []), p]);
+  }
+  let stored = 0; let skipped = 0;
+  for (const [chat, due] of byChat) {
+    const user = await publicUsername(chat, getChat);
+    if (!user) { skipped += due.length; log.warn(`${chat} has no public page; views of ${due.length} posts cannot be read`); continue; }
+    let left = due;
+    while (left.length) {
+      const newest = Number(left[0].tg_message_id);
+      let seen;
+      try { seen = parseChannelPage(await fetchChannelPage(user, newest + 1, { fetchImpl, sleep })).posts; }
+      catch (err) { skipped += left.length; log.warn(`@${user}: ${String(err)}`); break; }
+      // everything from the oldest message shown up to the newest asked for is settled by this page
+      const oldest = Math.min(newest, ...seen.map((x) => x.postId));
+      for (const p of left.filter((x) => Number(x.tg_message_id) >= oldest)) {
+        const got = seen.find((x) => x.postId === Number(p.tg_message_id));
+        if (!got) { skipped++; log.warn(`post #${p.id}: message ${p.tg_message_id} not on @${user}'s page`); continue; }
+        const marks = dueMarks(hours(p.published_at), p);
+        stored++;
+        if (dryRun) { log.info(`would store post #${p.id} views=${got.views} reactions=${got.reactions}${marks.length ? ` as ${marks.join(' and ')}h` : ''}`); continue; }
+        if (p.views_now !== got.views || p.reactions_now !== got.reactions) await pool.query(
+          `insert into tg_post_metrics (post_id, measured_at, views, reactions) values ($1,$2,$3,$4) on conflict do nothing`,
+          [p.id, now.toISOString(), got.views, got.reactions]);
+        await pool.query(`update tg_posts set views_now=$2, reactions_now=$3, metrics_at=$4 where id=$1`, [p.id, got.views, got.reactions, now.toISOString()]);
+        for (const m of marks) {
+          await pool.query(`update tg_posts set views_${m}h=$2, views_${m}h_at=$3 where id=$1 and views_${m}h is null`, [p.id, got.views, now.toISOString()]);
+          // the 24-hour reading is the "actual" that each prediction for this draft is measured against
+          if (m === 24) await pool.query(`update tg_predictions set post_id = $1, actual = $2 where draft_id = $3`, [p.id, got.views, p.draft_id]);
+        }
       }
-      stored++;
-    } catch (err) { skipped++; log.warn(`post #${p.id}: ${String(err)}`); }
-    await sleep(3_000);
+      left = left.filter((x) => Number(x.tg_message_id) < oldest);
+      await sleep(3_000);
+    }
   }
   log.info(`end: members=${members} posts_read=${stored} skipped=${skipped}`);
   return { members, stored, skipped };

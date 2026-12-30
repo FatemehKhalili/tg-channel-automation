@@ -42,7 +42,7 @@ TEST_DATABASE_URL=postgres://user@host:5432/tgtest npx vitest run tests/integrat
 | reach-predictor | `npm run agent:predictor` | پیش‌بینی بازدید هر پیش‌نویس (فاز صفر و یک) |
 | review-bot | `npm run agent:review-bot` | کارت‌ها در گروه تأیید با سه دکمه؛ همیشه روشن (`--once` یک دور) |
 | publisher | `npm run agent:publisher` | انتشار در ساعت‌های منشور (`--now` همهٔ تأییدشده‌ها همین حالا) |
-| metrics-collector | `npm run agent:metrics` | بازدید ۲۴ و ۷۲ ساعته و عضو کانال، از صفحهٔ عمومی |
+| metrics-collector | `npm run agent:metrics` | بازدید و واکنش هر پست (هر ساعت)، بازدید ۲۴ و ۷۲ ساعته و عضو کانال، از صفحهٔ عمومی |
 | dashboard-builder | `npm run agent:dashboard` | صفحهٔ HTML داشبورد در `dashboard/index.html` |
 
 ابزارها:
@@ -63,7 +63,7 @@ TEST_DATABASE_URL=postgres://user@host:5432/tgtest npx vitest run tests/integrat
 |---|---|
 | channel-reader و user-reader | ۰۲:۳۰، ۰۸:۳۰، ۱۴:۳۰، ۲۰:۳۰ |
 | post-filter و scorer بدون انتخاب | ۰۲:۴۵، ۰۸:۴۵، ۱۴:۴۵، ۲۰:۴۵ |
-| metrics-collector و dashboard-builder | ۰۸:۴۵ و ۲۰:۴۵ (بعد از پالایش) |
+| metrics-collector و dashboard-builder | هر ساعت، دقیقهٔ ۴۵ |
 | post-classifier، scorer با انتخاب روز، fact-extractor، channel-writer، reach-predictor، backup | ۰۷:۴۵، روزی یک بار، به همین ترتیب |
 | review-bot | همیشه روشن؛ کرون هر ۵ دقیقه اگر افتاده باشد دوباره روشنش می‌کند |
 | publisher | کرون هر ۱۵ دقیقه؛ در ساعت‌های منشور هر کانال یک پست (تیزهوشان ۰۸:۳۰، ۱۴:۰۰، ۲۰:۳۰ · نهایی ۱۰:۰۰، ۱۶:۰۰، ۲۱:۰۰ · کنکور ۰۹:۳۰، ۱۳:۰۰، ۱۷:۳۰، ۲۱:۰۰) |

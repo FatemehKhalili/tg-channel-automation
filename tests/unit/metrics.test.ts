@@ -1,17 +1,26 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { dueMarks, publicUsername, tehranDate, viewsOnPage } from '../../src/agents/metrics-collector.js';
+import { dueMarks, dueReading, publicUsername, tehranDate, viewsOnPage } from '../../src/agents/metrics-collector.js';
 
 describe('metrics collector windows (section 12)', () => {
   const none = { views_24h: null, views_72h: null };
-  it('opens each six-hour window three hours before the mark', () => {
-    expect(dueMarks(20.9, none)).toEqual([]);
-    expect(dueMarks(21, none)).toEqual([24]);
+  it('takes each reading at the mark (an hourly run may be half an hour early)', () => {
+    expect(dueMarks(23.4, none)).toEqual([]);
+    expect(dueMarks(23.6, none)).toEqual([24]);
     expect(dueMarks(30, { views_24h: 500, views_72h: null })).toEqual([]);
-    expect(dueMarks(69.5, { views_24h: 500, views_72h: null })).toEqual([72]);
+    expect(dueMarks(71.6, { views_24h: 500, views_72h: null })).toEqual([72]);
   });
   it('after a missed run keeps the nearest reading for both marks', () => {
     expect(dueMarks(80, none)).toEqual([24, 72]);
+  });
+});
+
+describe('which posts are read', () => {
+  it('every run in the first three days, then once a day', () => {
+    expect(dueReading(200, null)).toBe(true);
+    expect(dueReading(10, 1)).toBe(true);
+    expect(dueReading(100, 5)).toBe(false);
+    expect(dueReading(100, 23)).toBe(true);
   });
 });
 

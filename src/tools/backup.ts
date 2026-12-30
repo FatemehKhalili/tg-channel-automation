@@ -8,7 +8,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { getPool, closePool } from '../lib/db.js';
 
 // parents before children, so a restore satisfies the foreign keys
-export const TABLES = ['tg_sources', 'tg_source_posts', 'tg_facts', 'tg_drafts', 'tg_experiments', 'tg_posts', 'tg_predictions', 'tg_channel_stats'];
+export const TABLES = ['tg_sources', 'tg_source_posts', 'tg_facts', 'tg_drafts', 'tg_experiments', 'tg_posts', 'tg_post_metrics', 'tg_predictions', 'tg_channel_stats'];
 export const KEEP_DAYS = 7;
 
 /** Backup folders (YYYY-MM-DD) to delete so that only the newest `keep` remain. */
