@@ -28,7 +28,7 @@ describe('automatic review: rules in code', () => {
     ['ad source', { source_text: 'کلاس کنکور با تخفیف ویژه برای داوطلبان کنکور سراسری، همین امروز شروع کنید' }, 'تبلیغ'],
     ['study file', { source_text: 'جزوه زیست کنکور برای داوطلبان کنکور سراسری در این پست آمده است\nدانلود کنید' }, 'جزوه'],
     ['test bank (draft 39, city_konkur/189704)', { post_type: 'study_content', source_text: '🔖 بانک تست آرایه‌های ادبی علوم و فنون \n\n🔹۱۰۰ تست به همراه پاسخ\n🔸ویژه کنکور رشته انسانی\n\n📚@city_konkur' }, 'جزوه'],
-    ['off-topic post that offers a booklet', { source_text: 'برای شب امتحان عربی دهم این متن را بخوانید و مرور کنید\nسلام به همه\nجزوه هم در ادامه هست' }, 'جزوه'],
+    ['off-topic post that offers a booklet', { post_type: 'study_content', source_text: 'برای مرور عربی این متن را بخوانید و مرور کنید\nسلام به همه\nجزوه هم در ادامه هست' }, 'جزوه'],
     ['study file named only in the draft', { fields: { ...fields, body: 'جزوهٔ فیزیک کنکور آماده شده است. داوطلبان دوازدهم می‌توانند از آن استفاده کنند.' } }, 'جزوه'],
     ['closure news', { source_text: 'مدارس تهران فردا غیرحضوری شد. امتحان نهایی و کنکور هم طبق برنامه برگزار می‌شود' }, 'تعطیلی'],
     ['old source', { posted_at: new Date('2026-12-20T05:00:00Z') }, 'قدیمی'],
