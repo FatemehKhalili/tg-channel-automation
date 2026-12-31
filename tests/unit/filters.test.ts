@@ -114,6 +114,19 @@ describe('audience scope (out_of_scope words and grades)', () => {
   });
 });
 
+describe('«پذیرش دانشجو» is about konkur, not about students (2026-12-31)', () => {
+  const ot = cfg.off_topic;
+  const p = (text: string, vertical: 'konkoor' | 'nahaei') => ({ text, hasText: true, vertical });
+  it('keeps konkur news that names the admission council', () => {
+    expect(offTopicReason(p('طرح جامع جایگزینی کنکور با امتحانات نهایی سه پایه در دست بررسی است. سوابق تحصیلی نقش تعیین‌کننده‌ای در پذیرش دانشجو خواهد داشت.', 'konkoor'), ot)).toBeNull();
+    expect(offTopicReason(p('متقاضیان فاقد سابقه تحصیلی برای کنکور ۱۴۰۶ باید سابقه ایجاد کنند. طبق اطلاعیه دبیرخانه شورای سنجش و پذیرش دانشجو، متقاضیان باید برای دروس عمومی سابقه ایجاد کنند.', 'konkoor'), ot)).toBeNull();
+  });
+  it('still rejects news for students and other degrees', () => {
+    expect(offTopicReason(p('شرایط وام دانشجویی برای پذیرش دانشجو و قبول‌شدگان کنکور اعلام شد و دانشجویان', 'konkoor'), ot)).toMatch(/out_of_scope:دانشجو/);
+    expect(offTopicReason(p('زمان پذیرش دانشجوی دکتری بدون کنکور دانشگاه‌ها اعلام شد', 'konkoor'), ot)).toMatch(/out_of_scope/);
+  });
+});
+
 describe('source signature phones (open question 3)', () => {
   const ad = readFiltersConfig().ad;
   it('does not count the channel\'s own signature phone as an ad', () => {

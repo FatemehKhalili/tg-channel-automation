@@ -23,6 +23,8 @@ export interface FiltersConfig {
     vertical_keywords: Record<Vertical, string[]>;
     out_of_scope?: { all: string[] } & Partial<Record<Vertical, string[]>>;
     /** out of scope only when none of `unless` is in the text, e.g. kindergartens named in a school-closure list */
+    /** phrases that contain an out_of_scope word but are about our audience («پذیرش دانشجو»); dropped before that check */
+    out_of_scope_ignore?: string[];
     out_of_scope_soft?: { words: string[]; unless: string[] };
     grades?: Partial<Record<Vertical, number[]>>;
     /** school or university closure / remote-schooling news is not relevant (answer 1) */
@@ -130,7 +132,8 @@ export function offTopicReason(post: Pick<FilterPost, 'text' | 'hasText' | 'vert
   if (normalizeText(post.text).length < cfg.min_chars) return 'off_topic:too_short';
   const mf = matchForm(post.text);
   const scope = [...(cfg.out_of_scope?.all ?? []), ...(cfg.out_of_scope?.[post.vertical] ?? [])];
-  const out = scope.find((w) => containsPhrase(mf, w));
+  const inScope = (cfg.out_of_scope_ignore ?? []).reduce((t, ph) => t.split(matchForm(ph)).join(' '), mf);
+  const out = scope.find((w) => containsPhrase(inScope, w));
   if (out) return `off_topic:out_of_scope:${out}`;
   const soft = cfg.out_of_scope_soft;
   if (soft && !soft.unless.some((w) => containsPhrase(mf, w))) {
